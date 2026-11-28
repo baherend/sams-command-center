@@ -111,10 +111,11 @@ export const ACTION_TEXT: Record<NextAction, { ar: string; en: string }> = {
   done: { ar: 'اكتمل الطلب', en: 'Request complete' },
 }
 
-// "today", "yesterday", "3 days ago" — whole days only.
+// "today", "yesterday", "3 days ago" — whole calendar days in the reader's own time zone.
 export function relativeDays(iso: string, lang: 'ar' | 'en', now: Date = new Date()): string {
   const day = 24 * 60 * 60 * 1000
-  const startOf = (date: Date) => Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+  // Local midnight, expressed as a UTC date so a daylight-saving change cannot shift the count.
+  const startOf = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
   const diff = Math.round((startOf(new Date(iso)) - startOf(now)) / day)
   return new Intl.RelativeTimeFormat(lang === 'en' ? 'en-US' : 'ar-EG', { numeric: 'auto' }).format(Math.min(diff, 0), 'day')
 }

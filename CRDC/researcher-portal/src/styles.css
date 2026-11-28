@@ -931,3 +931,5 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 [data-theme="dark"] .revised-file-section{border-color:#8a5d1c}
 [data-theme="dark"] .revised-file-list li{color:#b5c0c8;border-color:#1e2a34}
 [data-theme="dark"] .revised-file-form label{color:#e6ebef}
+.revised-badge{display:inline-block;margin-top:6px;font-size:10px;font-weight:700;color:#7a4a00;background:#fff4e0;border:1px solid #f0c27a;border-radius:99px;padding:4px 10px}
+[data-theme="dark"] .revised-badge{color:#ffd08a;background:#3a2a10;border-color:#8a5d1c}

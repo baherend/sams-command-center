@@ -240,6 +240,23 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
   const statusByCode = useMemo(() => new Map(statuses.map((status) => [status.code, status])), [statuses])
   const assignableStaff = staffMembers.filter((member) => member.is_active && OPERATIONAL_ROLES.includes(member.role))
   const serviceById = useMemo(() => new Map(services.map((service) => [service.service_id, service])), [services])
+  // An item in revisions whose researcher sent a file after the latest revisions request: the turn is back with staff.
+  const revisedFileWaiting = useMemo(() => {
+    const revisionsId = statuses.find((status) => status.code === 'REVISIONS')?.status_id
+    const waiting = new Set<number>()
+    for (const item of items) {
+      if (revisionsId === undefined || item.status_id !== revisionsId) continue
+      const latestUpload = (requests.find((row) => row.request_id === item.request_id)?.research_file_versions ?? [])
+        .reduce((latest, version) => (version.uploaded_at > latest ? version.uploaded_at : latest), '')
+      const requestedAt = history.filter((row) => row.item_id === item.item_id && row.status_id === revisionsId)
+        .reduce((latest, row) => (row.changed_at > latest ? row.changed_at : latest), '')
+      if (latestUpload && latestUpload > requestedAt) waiting.add(item.item_id)
+    }
+    return waiting
+  }, [items, requests, history, statuses])
+  // Items with a new revised file come first; otherwise the page order is kept.
+  const operationalItems = useMemo(() => [...items].sort((a, b) =>
+    Number(revisedFileWaiting.has(b.item_id)) - Number(revisedFileWaiting.has(a.item_id))), [items, revisedFileWaiting])
 
   const getRequestStatus = (request: QueueRequest) => ({
     code: request.queue_status_code,
@@ -483,7 +500,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
             {notice && <p className="message success" role="status">{notice[lang]}</p>}
             {error && <p className="message error" role="alert">{error[lang]}</p>}
             {operationLoading ? <div className="portal-card loading"><span className="spinner" /> {t('جارٍ تحميل الطلبات...', 'Loading requests...')}</div> : items.length ? <div className="request-list operational-list">
-              {items.map((item) => {
+              {operationalItems.map((item) => {
                 const request = requests.find((row) => row.request_id === item.request_id)
                 const current = statusById.get(item.status_id)
                 const nextStatuses = statuses.filter((status) => (NEXT_OPERATIONAL_STATUSES[current?.code ?? ''] ?? []).includes(status.code))
@@ -494,7 +511,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
                 const itemHistory = history.filter((row) => row.item_id === item.item_id)
                 if (!request) return null
                 return <article className="portal-card operational-item" data-testid="assigned-case" data-item-id={item.item_id} key={item.item_id}>
-                  <div className="admin-request-heading"><div><span className="request-type">{serviceLabel ? `${serviceLabel} · ` : ''}{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><h2>{request.work_title} <span className="request-number" dir="ltr">#{request.request_id}</span></h2></div><span className="request-card-status">{current ? pickName(current, lang) : t('غير محدد', 'Unspecified')}</span><button type="button" className="quiet-button item-toggle" aria-expanded={expandedItemIds.has(item.item_id)} aria-controls={'item-body-' + item.item_id} onClick={() => setExpandedItemIds((prev) => { const next = new Set(prev); if (next.has(item.item_id)) next.delete(item.item_id); else next.add(item.item_id); return next })} aria-label={expandedItemIds.has(item.item_id) ? t('\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Hide details') : t('\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Show details')}></button></div>
+                  <div className="admin-request-heading"><div><span className="request-type">{serviceLabel ? `${serviceLabel} · ` : ''}{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><h2>{request.work_title} <span className="request-number" dir="ltr">#{request.request_id}</span></h2>{revisedFileWaiting.has(item.item_id) && <span className="revised-badge" data-testid="revised-badge">{t('وصلت نسخة معدّلة جديدة من الباحث', 'New revised version from the researcher')}</span>}</div><span className="request-card-status">{current ? pickName(current, lang) : t('غير محدد', 'Unspecified')}</span><button type="button" className="quiet-button item-toggle" aria-expanded={expandedItemIds.has(item.item_id)} aria-controls={'item-body-' + item.item_id} onClick={() => setExpandedItemIds((prev) => { const next = new Set(prev); if (next.has(item.item_id)) next.delete(item.item_id); else next.add(item.item_id); return next })} aria-label={expandedItemIds.has(item.item_id) ? t('\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Hide details') : t('\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Show details')}></button></div>
                   <div id={'item-body-' + item.item_id} className="item-collapse" data-open={expandedItemIds.has(item.item_id) ? 'true' : 'false'} inert={!expandedItemIds.has(item.item_id)}>
                   <div className="item-collapse-inner">
                   <p className="operational-meta">{t('رقم الطلب', 'Request')} <span dir="ltr">#{request.request_id}</span> · {t('البند', 'Item')} <span dir="ltr">#{item.item_id}</span>{researchFileLinks(request)}</p>

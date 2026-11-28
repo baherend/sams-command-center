@@ -90,6 +90,8 @@ test('during revisions the researcher sends a revised file and the assigned revi
   await expect(staffNav).toBeVisible()
   await staffNav.getByRole('button', { name: 'الطلبات المسندة إليّ' }).click()
   const staffCard = page.locator('[data-testid="assigned-case"]').filter({ hasText: requestTitle }).first()
+  // The reviewer is told a new version arrived, without opening the card.
+  await expect(staffCard.getByTestId('revised-badge')).toBeVisible()
   await staffCard.locator('.item-toggle').click()
   await expect(staffCard.getByRole('button', { name: 'عرض / تحميل البحث' })).toBeVisible()
   await staffCard.getByRole('button', { name: /^النسخة المعدّلة ٢/ }).click()

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { itemProgress, summarizeRequest, type ItemSnapshot } from '../src/requestProgress'
+import { itemProgress, relativeDays, summarizeRequest, type ItemSnapshot } from '../src/requestProgress'
 
 const item = (id: number, status_code: string, extra: Partial<ItemSnapshot> = {}): ItemSnapshot => ({ item_id: id, status_code, ...extra })
 
@@ -67,4 +67,19 @@ test('a revised file sent after the latest revisions request hands the turn back
   expect(summarizeRequest([item(1, 'REVISIONS')], history, '2026-11-01T10:00:00.000000+00:00')).toMatchObject({ action: 'revisions', needsAction: true })
   const sent = summarizeRequest([item(1, 'REVISIONS')], history, '2026-11-12T08:00:00.000000+00:00')
   expect(sent).toMatchObject({ action: 'revision_review', needsAction: false, lastUpdate: '2026-11-12T08:00:00.000000+00:00' })
+})
+
+test('last update counts calendar days in the reader\'s time zone, not UTC', () => {
+  const previous = process.env.TZ
+  process.env.TZ = 'Africa/Cairo'
+  try {
+    // 23:00 on the 28th and 01:00 on the 29th, Cairo time: both fall on the 28th in UTC.
+    const event = new Date(2026, 10, 28, 23, 0).toISOString()
+    const now = new Date(2026, 10, 29, 1, 0)
+    expect(relativeDays(event, 'en', now)).toBe('yesterday')
+    expect(relativeDays(new Date(2026, 10, 29, 0, 30).toISOString(), 'en', now)).toBe('today')
+  } finally {
+    if (previous === undefined) delete process.env.TZ
+    else process.env.TZ = previous
+  }
 })
