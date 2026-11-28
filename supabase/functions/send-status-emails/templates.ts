@@ -1,0 +1,112 @@
+// Status-change emails for researchers. Pure TypeScript (no Deno or Node APIs) so the same file is
+// used by the Edge Function and by tests. Bilingual: Arabic first, then English.
+// Privacy: no national ID, passport, amounts, work title or staff notes. The email says what changed
+// and links to the portal; the details are read there after signing in.
+
+export type StatusEvent = 'PAYMENT_ORDER' | 'REVISIONS' | 'COMPLETED' | 'DELIVERED'
+
+export type EmailInput = {
+  event: StatusEvent
+  requestId: number
+  serviceAr: string
+  serviceEn: string | null
+  portalUrl: string
+  centerEmail: string
+  sample?: boolean // adds a visible "sample, not a real notice" banner
+}
+
+type Copy = { subject: string; heading: string; body: string; action: string }
+
+const COPY: Record<StatusEvent, { ar: Copy; en: Copy }> = {
+  PAYMENT_ORDER: {
+    ar: { subject: 'صدر أمر دفع لطلبك', heading: 'صدر أمر دفع لطلبك',
+      body: 'أصدر المركز أمر دفع لهذه الخدمة. يُرجى سداد الرسوم عبر قناة السداد المحددة في البوابة، ثم رفع صورة الإيصال من صفحة الطلب.',
+      action: 'عرض أمر الدفع' },
+    en: { subject: 'A payment order was issued for your request', heading: 'A payment order was issued',
+      body: 'The center issued a payment order for this service. Please pay through the channel shown in the portal, then upload the receipt from the request page.',
+      action: 'View payment order' },
+  },
+  REVISIONS: {
+    ar: { subject: 'طلبك يحتاج إلى تعديلات', heading: 'طلبك يحتاج إلى تعديلات',
+      body: 'طلب المراجع تعديلات على عملك. يُرجى قراءة الملاحظات في صفحة الطلب وإرسال النسخة المعدّلة حتى يستكمل المراجع عمله.',
+      action: 'قراءة الملاحظات' },
+    en: { subject: 'Your request needs revisions', heading: 'Your request needs revisions',
+      body: 'The reviewer asked for revisions to your work. Please read the notes on the request page and send the revised version so the review can continue.',
+      action: 'Read the notes' },
+  },
+  COMPLETED: {
+    ar: { subject: 'اكتمل تنفيذ الخدمة', heading: 'اكتمل تنفيذ الخدمة',
+      body: 'اكتمل العمل على هذه الخدمة، وسيُبلغك المركز عند تسليم مخرجاتها.',
+      action: 'متابعة الطلب' },
+    en: { subject: 'The service is complete', heading: 'The service is complete',
+      body: 'Work on this service is complete. The center will let you know when its outputs are delivered.',
+      action: 'Track the request' },
+  },
+  DELIVERED: {
+    ar: { subject: 'تم تسليم الخدمة', heading: 'تم تسليم الخدمة',
+      body: 'سلّم المركز مخرجات هذه الخدمة. يمكنك مراجعة تفاصيل الطلب وسجل الحالة في البوابة.',
+      action: 'عرض الطلب' },
+    en: { subject: 'The service was delivered', heading: 'The service was delivered',
+      body: 'The center delivered the outputs of this service. You can review the request and its status history in the portal.',
+      action: 'View the request' },
+  },
+}
+
+const esc = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+
+const NAVY = '#063454'
+const TEAL = '#00A3A9'
+
+function block(lang: 'ar' | 'en', copy: Copy, service: string, requestId: number, url: string): string {
+  const rtl = lang === 'ar'
+  const dir = rtl ? 'rtl' : 'ltr'
+  const align = rtl ? 'right' : 'left'
+  const font = rtl ? "'Noto Naskh Arabic',Tahoma,Arial,sans-serif" : "Georgia,'Times New Roman',serif"
+  const label = rtl ? ['الخدمة', 'رقم الطلب'] : ['Service', 'Request']
+  return `
+  <tr><td dir="${dir}" style="padding:28px 32px 8px;text-align:${align};font-family:${font};color:#1d2b36">
+    <h1 style="margin:0 0 12px;font-size:22px;line-height:1.5;color:${NAVY};font-weight:700">${esc(copy.heading)}</h1>
+    <p style="margin:0 0 18px;font-size:15px;line-height:1.9">${esc(copy.body)}</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 22px;font-size:14px;line-height:1.8" dir="${dir}">
+      <tr><td style="color:#5b6770;padding-${rtl ? 'left' : 'right'}:16px">${label[0]}</td><td style="font-weight:700">${esc(service)}</td></tr>
+      <tr><td style="color:#5b6770;padding-${rtl ? 'left' : 'right'}:16px">${label[1]}</td><td style="font-weight:700" dir="ltr">#${requestId}</td></tr>
+    </table>
+    <a href="${esc(url)}" style="display:inline-block;background:${TEAL};color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 24px;border-radius:10px">${esc(copy.action)}</a>
+  </td></tr>`
+}
+
+export function renderStatusEmail(input: EmailInput): { subject: string; html: string; text: string } {
+  const copy = COPY[input.event]
+  const serviceEn = input.serviceEn ?? input.serviceAr
+  const subject = `${copy.ar.subject} | ${copy.en.subject} (#${input.requestId})`
+  const banner = input.sample
+    ? `<tr><td style="background:#fff4d6;color:#6b4e00;padding:10px 32px;font-family:Tahoma,Arial,sans-serif;font-size:13px;text-align:center">
+        <div dir="rtl">نسخة تجريبية للعرض، وليست إشعارًا حقيقيًا</div><div dir="ltr">Sample for review, not a real notice</div></td></tr>`
+    : ''
+  const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:#eef2f5">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f5;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #dde4ea">
+  ${banner}
+  <tr><td dir="rtl" style="background:${NAVY};padding:20px 32px;font-family:'Noto Naskh Arabic',Tahoma,Arial,sans-serif;color:#ffffff;text-align:right">
+    <div style="font-size:16px;font-weight:700">مركز الاستشارات والبحوث والتطوير</div>
+    <div style="font-size:12px;opacity:.85" dir="ltr">Consultation, Research &amp; Development Center · Sadat Academy</div>
+  </td></tr>
+  ${block('ar', copy.ar, input.serviceAr, input.requestId, input.portalUrl)}
+  <tr><td style="padding:16px 32px 0"><hr style="border:0;border-top:1px solid #e3e8ec;margin:0"></td></tr>
+  ${block('en', copy.en, serviceEn, input.requestId, input.portalUrl)}
+  <tr><td style="padding:26px 32px 28px;font-family:Tahoma,Arial,sans-serif;font-size:12px;line-height:1.8;color:#6b757c;text-align:center">
+    <div dir="rtl">رسالة آلية، يُرجى عدم الرد عليها. للاستفسار: <a href="mailto:${esc(input.centerEmail)}" style="color:${NAVY};white-space:nowrap">${esc(input.centerEmail)}</a></div>
+    <div>Automated message, please do not reply. Questions: <a href="mailto:${esc(input.centerEmail)}" style="color:${NAVY};white-space:nowrap">${esc(input.centerEmail)}</a></div>
+  </td></tr>
+</table></td></tr></table></body></html>`
+  const text = [
+    input.sample ? 'نسخة تجريبية للعرض، وليست إشعارًا حقيقيًا / Sample for review, not a real notice\n' : '',
+    copy.ar.heading, copy.ar.body, `الخدمة: ${input.serviceAr}`, `رقم الطلب: #${input.requestId}`, `${copy.ar.action}: ${input.portalUrl}`, '',
+    copy.en.heading, copy.en.body, `Service: ${serviceEn}`, `Request: #${input.requestId}`, `${copy.en.action}: ${input.portalUrl}`, '',
+    `رسالة آلية / Automated message · ${input.centerEmail}`,
+  ].join('\n')
+  return { subject, html, text }
+}
