@@ -918,3 +918,16 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 [data-theme="dark"] .request-card-done .request-card-status{background-color:#1f6f3a !important;color:#ffffff !important}
 [data-theme="dark"] .progress-done .progress-step.is-filled{background:#43b56a}
 [data-theme="dark"] .progress-done.progress-neutral .progress-step.is-filled{background:#76838d}
+
+/* Revised versions the researcher sends while revisions are requested. */
+.revised-file-section{border:1px solid #f0c27a;border-radius:15px;padding:15px 17px;margin:0 0 16px;display:grid;gap:12px}
+.revised-file-section h3{font-size:14px;margin:0}
+.revised-file-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.revised-file-list li{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#4d5961;border-bottom:1px solid #eef0f1;padding-bottom:7px}
+.revised-file-list time{color:var(--muted)}
+.revised-file-form{display:grid;gap:12px}
+.revised-file-form label{display:grid;gap:6px;font-size:12px;font-weight:600;color:#28333c}
+.revised-file-form small{font-weight:400;color:var(--muted);font-size:10px;line-height:1.8}
+[data-theme="dark"] .revised-file-section{border-color:#8a5d1c}
+[data-theme="dark"] .revised-file-list li{color:#b5c0c8;border-color:#1e2a34}
+[data-theme="dark"] .revised-file-form label{color:#e6ebef}

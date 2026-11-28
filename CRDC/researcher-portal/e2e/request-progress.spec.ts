@@ -59,3 +59,12 @@ test('a rejected journal decision is flagged so a finished request is not shown 
   const summary = summarizeRequest([item(1, 'DELIVERED', { decision: 'rejected' })], [])
   expect(summary).toMatchObject({ action: 'done', rejectedPublication: true })
 })
+
+test('a revised file sent after the latest revisions request hands the turn back to the center', () => {
+  const history = [{ item_id: 1, status_code: 'REVISIONS', changed_at: '2026-11-10T10:00:00.000000+00:00', note: 'fix chapter 3' }]
+  expect(summarizeRequest([item(1, 'REVISIONS')], history, null)).toMatchObject({ action: 'revisions', needsAction: true })
+  // A version sent for an earlier round of revisions does not count for this one.
+  expect(summarizeRequest([item(1, 'REVISIONS')], history, '2026-11-01T10:00:00.000000+00:00')).toMatchObject({ action: 'revisions', needsAction: true })
+  const sent = summarizeRequest([item(1, 'REVISIONS')], history, '2026-11-12T08:00:00.000000+00:00')
+  expect(sent).toMatchObject({ action: 'revision_review', needsAction: false, lastUpdate: '2026-11-12T08:00:00.000000+00:00' })
+})

@@ -30,7 +30,7 @@ export function itemProgress(code: string | undefined): ItemProgress {
 
 export type NextAction =
   | 'revisions' | 'receipt_rejected' | 'upload_receipt'
-  | 'receipt_review' | 'awaiting_order' | 'working' | 'awaiting_delivery' | 'done'
+  | 'revision_review' | 'receipt_review' | 'awaiting_order' | 'working' | 'awaiting_delivery' | 'done'
 
 export const RESEARCHER_ACTIONS: ReadonlySet<NextAction> = new Set(['revisions', 'receipt_rejected', 'upload_receipt'])
 
@@ -45,7 +45,8 @@ export type RequestSummary = {
   rejectedPublication: boolean
 }
 
-export function summarizeRequest(items: ItemSnapshot[], history: HistorySnapshot[]): RequestSummary {
+// latestRevisedFileAt: when the researcher last sent a revised file for this request (null if never).
+export function summarizeRequest(items: ItemSnapshot[], history: HistorySnapshot[], latestRevisedFileAt: string | null = null): RequestSummary {
   const progresses = items.map((item) => itemProgress(item.status_code))
   // A request is only as far along as its slowest service.
   const slowest = progresses.length
@@ -56,8 +57,28 @@ export function summarizeRequest(items: ItemSnapshot[], history: HistorySnapshot
   const deliveredCount = items.filter((item) => item.status_code === 'DELIVERED').length
   const awaitingPayment = items.filter((item) => item.status_code === 'PAYMENT_ORDER')
 
+  const itemIds = new Set(items.map((item) => String(item.item_id)))
+  const revisionItems = new Set(items.filter((item) => item.status_code === 'REVISIONS').map((item) => String(item.item_id)))
+  let revisionNote: string | null = null
+  let revisionNoteAt = ''
+  let revisionsRequestedAt = ''
+  let lastUpdate: string | null = null
+  for (const event of history) {
+    if (!itemIds.has(String(event.item_id))) continue
+    if (lastUpdate === null || event.changed_at > lastUpdate) lastUpdate = event.changed_at
+    if (!revisionItems.has(String(event.item_id)) || event.status_code !== 'REVISIONS') continue
+    if (event.changed_at > revisionsRequestedAt) revisionsRequestedAt = event.changed_at
+    if (event.note?.trim() && event.changed_at >= revisionNoteAt) {
+      revisionNoteAt = event.changed_at
+      revisionNote = event.note.trim()
+    }
+  }
+  if (latestRevisedFileAt && (lastUpdate === null || latestRevisedFileAt > lastUpdate)) lastUpdate = latestRevisedFileAt
+  // A revised file sent after the latest revisions request hands the turn back to the center.
+  const revisionSent = anyRevisions && latestRevisedFileAt !== null && latestRevisedFileAt > revisionsRequestedAt
+
   let action: NextAction
-  if (anyRevisions) action = 'revisions'
+  if (anyRevisions) action = revisionSent ? 'revision_review' : 'revisions'
   else if (awaitingPayment.some((item) => item.payment?.receipt_status === 'rejected')) action = 'receipt_rejected'
   else if (awaitingPayment.some((item) => item.payment?.receipt_status === 'awaiting_receipt' && item.payment.payment_order_no !== null)) action = 'upload_receipt'
   else if (items.some((item) => item.payment?.receipt_status === 'pending_review')) action = 'receipt_review'
@@ -65,20 +86,6 @@ export function summarizeRequest(items: ItemSnapshot[], history: HistorySnapshot
   else if (slowest.step <= 2) action = 'awaiting_order'
   else if (items.every((item) => item.status_code === 'COMPLETED' || item.status_code === 'DELIVERED')) action = 'awaiting_delivery'
   else action = 'working'
-
-  const itemIds = new Set(items.map((item) => String(item.item_id)))
-  const revisionItems = new Set(items.filter((item) => item.status_code === 'REVISIONS').map((item) => String(item.item_id)))
-  let revisionNote: string | null = null
-  let revisionAt = ''
-  let lastUpdate: string | null = null
-  for (const event of history) {
-    if (!itemIds.has(String(event.item_id))) continue
-    if (lastUpdate === null || event.changed_at > lastUpdate) lastUpdate = event.changed_at
-    if (revisionItems.has(String(event.item_id)) && event.status_code === 'REVISIONS' && event.note?.trim() && event.changed_at >= revisionAt) {
-      revisionAt = event.changed_at
-      revisionNote = event.note.trim()
-    }
-  }
 
   return {
     progress,
@@ -94,6 +101,7 @@ export function summarizeRequest(items: ItemSnapshot[], history: HistorySnapshot
 
 export const ACTION_TEXT: Record<NextAction, { ar: string; en: string }> = {
   revisions: { ar: 'مطلوب منك: اقرأ ملاحظات التعديل وأرسل النسخة المعدّلة', en: 'Action needed: read the revision notes and send the revised version' },
+  revision_review: { ar: 'لدى المركز: مراجعة النسخة المعدّلة التي أرسلتها', en: 'With the center: reviewing the revised version you sent' },
   receipt_rejected: { ar: 'مطلوب منك: رُفض إيصال السداد، ارفعه مرة أخرى', en: 'Action needed: your payment receipt was rejected, upload it again' },
   upload_receipt: { ar: 'مطلوب منك: ارفع إيصال السداد', en: 'Action needed: upload your payment receipt' },
   receipt_review: { ar: 'لدى المركز: مراجعة إيصال السداد', en: 'With the center: reviewing your payment receipt' },

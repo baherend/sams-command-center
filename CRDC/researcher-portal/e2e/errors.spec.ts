@@ -47,3 +47,10 @@ test('friendlyError maps request bounds and never exposes raw database text', ()
   expect(friendlyError({ code: '23514', message: rawDatabaseText })).toBe(invalidData)
   expect(friendlyError({ code: '23505', message: rawDatabaseText })).toBe(invalidData)
 })
+
+test('friendlyError maps revised research file errors', () => {
+  expect(friendlyError({ code: '55000', message: 'Revised files can be sent only while revisions are requested' }))
+    .toBe('يمكن إرسال نسخة معدّلة فقط عندما يطلب المراجع تعديلات. حدّث الصفحة وراجع حالة الطلب.')
+  expect(friendlyError({ code: '23505', message: 'This file is already recorded for the request' })).toBe('هذا الملف مسجّل لهذا الطلب من قبل.')
+  expect(friendlyError({ code: '54000', message: 'Too many revised versions for this request' })).toBe('وصل الطلب إلى الحد الأقصى من النسخ المعدّلة. تواصل مع المركز.')
+})
