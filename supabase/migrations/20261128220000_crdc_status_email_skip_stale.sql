@@ -3,9 +3,14 @@
 -- 20261128200000 queues an email for every researcher-facing status change. If that migration is
 -- deployed before the sender function is switched on, or the email provider is down for days, the
 -- queue would later go out as a burst of stale news. From now on, rows older than 48 hours are
--- marked skipped (with a reason) and never claimed, and a skipped row cannot be finished as sent.
+-- marked skipped (with a reason) and never claimed.
+--
+-- A row is only skipped when it is unclaimed or its claim is older than 10 minutes, so a normal send
+-- is never skipped mid-flight. If a send does run past 10 minutes and the row is skipped meanwhile,
+-- finish_status_email does not fail: a success is still recorded as sent (the provider did accept the
+-- email), and a failure leaves the row skipped.
 
-alter table crdc.notification_outbox add column skipped_at timestamptz;
+alter table crdc.notification_outbox add column if not exists skipped_at timestamptz;
 
 drop index if exists crdc.notification_outbox_pending;
 create index notification_outbox_pending on crdc.notification_outbox (outbox_id)
@@ -59,9 +64,19 @@ begin
       last_error = left(p_error, 500),
       claimed_at = null
   where o.outbox_id = p_outbox_id and o.sent_at is null and o.skipped_at is null;
-  if not found then
-    raise exception 'Pending email not found' using errcode = 'P0002';
+  if found then
+    return;
   end if;
+  -- Skipped while it was being sent: no error. Record a success truthfully; ignore a failure.
+  if exists (select 1 from crdc.notification_outbox o
+             where o.outbox_id = p_outbox_id and o.sent_at is null and o.skipped_at is not null) then
+    if p_error is null then
+      update crdc.notification_outbox o set sent_at = now(), claimed_at = null
+      where o.outbox_id = p_outbox_id;
+    end if;
+    return;
+  end if;
+  raise exception 'Pending email not found' using errcode = 'P0002';
 end $$;
 
 
