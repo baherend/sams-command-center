@@ -72,7 +72,10 @@ function block(lang: 'ar' | 'en', copy: Copy, service: string, requestId: number
       <tr><td style="color:#5b6770;padding-${rtl ? 'left' : 'right'}:16px">${label[0]}</td><td style="font-weight:700">${esc(service)}</td></tr>
       <tr><td style="color:#5b6770;padding-${rtl ? 'left' : 'right'}:16px">${label[1]}</td><td style="font-weight:700" dir="ltr">#${requestId}</td></tr>
     </table>
-    <a href="${esc(url)}" style="display:inline-block;background:${TEAL};color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 24px;border-radius:10px">${esc(copy.action)}</a>
+    <table role="presentation" cellpadding="0" cellspacing="0" dir="${dir}"><tr>
+      <td bgcolor="${TEAL}" style="background-color:${TEAL};border-radius:10px">
+        <a href="${esc(url)}" style="display:block;padding:12px 24px;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;border:1px solid ${TEAL};border-radius:10px">${esc(copy.action)}</a>
+      </td></tr></table>
   </td></tr>`
 }
 
@@ -81,16 +84,16 @@ export function renderStatusEmail(input: EmailInput): { subject: string; html: s
   const serviceEn = input.serviceEn ?? input.serviceAr
   const subject = `${copy.ar.subject} | ${copy.en.subject} (#${input.requestId})`
   const banner = input.sample
-    ? `<tr><td style="background:#fff4d6;color:#6b4e00;padding:10px 32px;font-family:Tahoma,Arial,sans-serif;font-size:13px;text-align:center">
+    ? `<tr><td bgcolor="#fff4d6" style="background-color:#fff4d6;color:#6b4e00;padding:10px 32px;font-family:Tahoma,Arial,sans-serif;font-size:13px;text-align:center">
         <div dir="rtl">نسخة تجريبية للعرض، وليست إشعارًا حقيقيًا</div><div dir="ltr">Sample for review, not a real notice</div></td></tr>`
     : ''
   const html = `<!DOCTYPE html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
-<body style="margin:0;padding:0;background:#eef2f5">
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background-color:#eef2f5">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f5;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #dde4ea">
   ${banner}
-  <tr><td dir="rtl" style="background:${NAVY};padding:20px 32px;font-family:'Noto Naskh Arabic',Tahoma,Arial,sans-serif;color:#ffffff;text-align:right">
+  <tr><td dir="rtl" bgcolor="${NAVY}" style="background-color:${NAVY};padding:20px 32px;font-family:'Noto Naskh Arabic',Tahoma,Arial,sans-serif;color:#ffffff;text-align:right">
     <div style="font-size:16px;font-weight:700">مركز الاستشارات والبحوث والتطوير</div>
     <div style="font-size:12px;opacity:.85" dir="ltr">Consultation, Research &amp; Development Center · Sadat Academy</div>
   </td></tr>
