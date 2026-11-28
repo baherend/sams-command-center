@@ -40,3 +40,6 @@ The API key is set by the account owner with `supabase secrets set`; it is never
 - [ ] Schedule the function (pg_cron + pg_net, or a scheduled invocation) and decide the interval.
 - [ ] Decide whether a rejected receipt should also email (it does not add a status history row today).
 - [ ] Privacy notice mentions status emails.
+- [ ] Center approves using its seal and the academy logo in the email header. The PNGs are in
+      `CRDC/researcher-portal/public/brand/email/` (112 px, shown at 48 px) and load from `PORTAL_URL`
+      (or `LOGO_BASE_URL`); clients that block images show the text header instead.

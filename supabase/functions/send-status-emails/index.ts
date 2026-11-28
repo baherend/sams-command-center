@@ -11,6 +11,7 @@
 //   MAIL_FROM        e.g. "CRDC <no-reply@your-domain>" (domain verified at the provider)
 //   PORTAL_URL       link in the email button
 //   CENTER_EMAIL     contact address in the footer (still to be confirmed by the center)
+//   LOGO_BASE_URL    optional; where /brand/email/*.png are served (defaults to PORTAL_URL)
 //   TEST_RECIPIENT   optional; when set, EVERY email goes to this address instead of the researcher
 //                    and the subject starts with [TEST]. Use it for trials with a team address.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by the Edge runtime.
@@ -53,6 +54,8 @@ Deno.serve(async (req) => {
     return json(503, { error: 'RESEND_API_KEY, MAIL_FROM, PORTAL_URL and CENTER_EMAIL must be set' })
   }
   const testRecipient = Deno.env.get('TEST_RECIPIENT')?.trim() || null
+  // Logos are served with the portal (public/brand/email); override if they are hosted elsewhere.
+  const logoBase = (Deno.env.get('LOGO_BASE_URL') ?? portalUrl).replace(/\/+$/, '')
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -66,6 +69,7 @@ Deno.serve(async (req) => {
     const email = renderStatusEmail({
       event: row.event, requestId: row.request_id, serviceAr: row.service_ar, serviceEn: row.service_en,
       portalUrl, centerEmail,
+      logos: { center: `${logoBase}/brand/email/crdc-seal-112.png`, academy: `${logoBase}/brand/email/sams-logo-112.png` },
     })
     let problem: string | null = null
     try {

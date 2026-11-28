@@ -13,6 +13,9 @@ export type EmailInput = {
   portalUrl: string
   centerEmail: string
   sample?: boolean // adds a visible "sample, not a real notice" banner
+  // PNG logo URLs (hosted with the portal under /brand/email/). Omitted => text-only header.
+  // Many clients block images until the reader allows them, so the header must read well without them.
+  logos?: { center: string; academy: string }
 }
 
 type Copy = { subject: string; heading: string; body: string; action: string }
@@ -87,15 +90,26 @@ export function renderStatusEmail(input: EmailInput): { subject: string; html: s
     ? `<tr><td bgcolor="#fff4d6" style="background-color:#fff4d6;color:#6b4e00;padding:10px 32px;font-family:Tahoma,Arial,sans-serif;font-size:13px;text-align:center">
         <div dir="rtl">نسخة تجريبية للعرض، وليست إشعارًا حقيقيًا</div><div dir="ltr">Sample for review, not a real notice</div></td></tr>`
     : ''
+  const img = (src: string, alt: string) =>
+    `<img src="${esc(src)}" width="48" height="48" alt="${esc(alt)}" style="display:block;width:48px;height:48px;border:0;border-radius:8px;background-color:#ffffff">`
+  const logos = input.logos
+    ? `<td style="vertical-align:middle;padding-left:12px;width:48px">${img(input.logos.center, 'شعار المركز')}</td>
+      <td style="vertical-align:middle;padding-left:14px;width:48px">${img(input.logos.academy, 'شعار أكاديمية السادات')}</td>`
+    : ''
   const html = `<!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background-color:#eef2f5">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f5;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #dde4ea">
   ${banner}
-  <tr><td dir="rtl" bgcolor="${NAVY}" style="background-color:${NAVY};padding:20px 32px;font-family:'Noto Naskh Arabic',Tahoma,Arial,sans-serif;color:#ffffff;text-align:right">
-    <div style="font-size:16px;font-weight:700">مركز الاستشارات والبحوث والتطوير</div>
-    <div style="font-size:12px;opacity:.85" dir="ltr">Consultation, Research &amp; Development Center · Sadat Academy</div>
+  <tr><td dir="rtl" bgcolor="${NAVY}" style="background-color:${NAVY};padding:18px 32px;font-family:'Noto Naskh Arabic',Tahoma,Arial,sans-serif;color:#ffffff;text-align:right">
+    <table role="presentation" cellpadding="0" cellspacing="0" dir="rtl" width="100%"><tr>
+      ${logos}
+      <td style="vertical-align:middle;text-align:right">
+        <div style="font-size:16px;font-weight:700;color:#ffffff">مركز الاستشارات والبحوث والتطوير</div>
+        <div style="font-size:12px;color:#d7e3ec" dir="ltr">Consultation, Research &amp; Development Center · Sadat Academy</div>
+      </td>
+    </tr></table>
   </td></tr>
   ${block('ar', copy.ar, input.serviceAr, input.requestId, input.portalUrl)}
   <tr><td style="padding:16px 32px 0"><hr style="border:0;border-top:1px solid #e3e8ec;margin:0"></td></tr>
