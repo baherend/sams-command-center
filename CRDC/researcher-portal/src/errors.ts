@@ -75,6 +75,8 @@ const MESSAGE_MAP: [string, LocalizedText][] = [
   ['Fee option is unavailable', { ar: 'هذه الخدمة غير متاحة لنوع حسابك حاليًا. حدّث الصفحة وحاول مرة أخرى.', en: 'This service option is currently unavailable for your applicant type. Refresh and try again.' }],
   ['profile before submitting', { ar: 'استكمل ملف الباحث أولًا لتتمكن من تقديم طلب.', en: 'Complete your researcher profile before submitting a request.' }],
   ['own researcher request', { ar: 'لا يجوز لك معالجة طلب قدّمته بصفتك باحثًا. اطلب من موظف آخر تنفيذ الإجراء.', en: 'You cannot process a request you submitted as a researcher. Ask another staff member to handle it.' }],
+  ['Research file is missing or has an unsupported type or size', { ar: 'ملف البحث غير موجود أو صيغته أو حجمه غير مقبول. ارفعه بصيغة PDF أو Word حتى ٢٠ ميجابايت.', en: 'The research file is missing or has an unsupported type or size. Upload a PDF or Word file up to 20 MB.' }],
+  ['A research file is already attached', { ar: 'تم إرفاق ملف بحث لهذا الطلب من قبل.', en: 'A research file is already attached to this request.' }],
   ['Status transition is not allowed', { ar: 'هذا الانتقال غير متاح من الحالة الحالية للبند. حدّث الصفحة وراجع الحالة.', en: 'This status transition is not allowed from the current item status. Refresh and verify.' }],
   ['not assigned to this staff member', { ar: 'هذا البند غير مسند إلى حسابك.', en: 'This item is not assigned to your account.' }],
   ['Cashiers can only record payment statuses', { ar: 'حسابك يسجّل حالات السداد فقط.', en: 'Your role can only record payment statuses.' }],

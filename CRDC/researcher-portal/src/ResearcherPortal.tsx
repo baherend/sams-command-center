@@ -308,6 +308,14 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
     const pageCount = rawPageCount === '' ? null : Number(rawPageCount)
     const fileInput = form.get('research_file')
     const researchFile = fileInput instanceof File && fileInput.size > 0 ? fileInput : null
+    const fileExtensions: Record<string, string> = {
+      'application/pdf': 'pdf',
+      'application/msword': 'doc',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    }
+    const researchFileExtension = researchFile ? fileExtensions[researchFile.type] : undefined
+    if (researchFile && !researchFileExtension) { setError({ ar: 'ارفع ملف البحث بصيغة PDF أو Word.', en: 'Upload the research file as PDF or Word.' }); return }
+    if (researchFile && researchFile.size > 20 * 1024 * 1024) { setError({ ar: 'الحد الأقصى لحجم ملف البحث ٢٠ ميجابايت.', en: 'The research file must be 20 MB or smaller.' }); return }
     if (selectedFeeIds.length === 0) { setError({ ar: 'اختر خدمة واحدة على الأقل.', en: 'Please select at least one service.' }); return }
     if (!title) { setError({ ar: 'أدخل عنوان الرسالة أو البحث.', en: 'Please enter the thesis or paper title.' }); return }
     if (pageCountRequired && pageCount === null) { setError({ ar: 'أدخل عدد الصفحات لاستكمال الطلب.', en: 'Please enter the page count to complete the request.' }); return }
@@ -323,16 +331,26 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
         p_fee_ids: selectedFeeIds,
       })
       if (rpcError) throw rpcError
-      if (researchFile && requestId !== null && requestId !== undefined) {
-        const safeExt = (researchFile.name.split('.').pop() || 'pdf').replace(/[^a-zA-Z0-9]/g, '')
-        const storagePath = `requests/${requestId}/${Date.now()}.${safeExt}`
-        const { error: uploadError } = await supabase.storage.from('research-files').upload(storagePath, researchFile, { upsert: true })
-        if (uploadError) throw uploadError
-        const { data: pub } = supabase.storage.from('research-files').getPublicUrl(storagePath)
-        const { error: updateFileError } = await supabase.schema('crdc').from('service_requests').update({ file_url: pub.publicUrl }).eq('request_id', requestId)
-        if (updateFileError) throw updateFileError
+      // The request exists from here on, so a file problem must not read as a failed request.
+      let fileFailed = false
+      if (researchFile && researchFileExtension && requestId !== null && requestId !== undefined) {
+        try {
+          const { data: userData, error: userError } = await supabase.auth.getUser()
+          if (userError || !userData.user) throw userError ?? new Error('No signed-in user')
+          // Private bucket; path scoped to the user and request. Staff open it through a signed URL.
+          const storagePath = `${userData.user.id}/${requestId}/${crypto.randomUUID()}.${researchFileExtension}`
+          const { error: uploadError } = await supabase.storage.from('research-files')
+            .upload(storagePath, researchFile, { contentType: researchFile.type, upsert: false })
+          if (uploadError) throw uploadError
+          const { error: attachError } = await supabase.schema('crdc').rpc('attach_research_file', { p_request_id: requestId, p_path: storagePath })
+          if (attachError) throw attachError
+        } catch {
+          fileFailed = true
+        }
       }
-      setNotice({ ar: 'تم تسجيل طلبك بنجاح، ويمكنك متابعة حالته من صفحة «طلباتي».', en: 'Request submitted. Track it under My Requests.' })
+      setNotice(fileFailed
+        ? { ar: 'تم تسجيل طلبك، لكن تعذّر رفع ملف البحث. تواصل مع المركز لإرساله.', en: 'Your request was submitted, but the research file could not be uploaded. Contact the center to send it.' }
+        : { ar: 'تم تسجيل طلبك بنجاح، ويمكنك متابعة حالته من صفحة «طلباتي».', en: 'Request submitted. Track it under My Requests.' })
       setSelectedFeeIds([])
       formElement.reset()
       await loadRequests()
@@ -385,7 +403,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
                 <label>{isEn ? 'Work Type' : 'نوع العمل'}<select name="work_type" value={workType} onChange={(event) => setWorkType(event.target.value as WorkType)}><option value="thesis">{isEn ? 'Academic Thesis' : 'رسالة علمية'}</option><option value="paper">{isEn ? 'Research Paper for Publication' : 'بحث للنشر'}</option></select></label>
                 <label>{isEn ? 'Thesis or Paper Title' : 'عنوان الرسالة أو البحث'}<input name="work_title" required minLength={3} maxLength={300} placeholder={isEn ? 'Enter the title of your work' : 'أدخل عنوان العمل'} /></label>
                 <label>{isEn ? 'Page Count' : 'عدد الصفحات'}{!pageCountRequired && <small>{isEn ? 'Optional depending on selected services' : 'اختياري حسب الخدمات المختارة'}</small>}<input name="page_count" type="number" min="1" max="2000" step="1" required={pageCountRequired} placeholder={isEn ? 'e.g., 25' : 'مثال: 25'} /></label>
-                <label>{isEn ? 'Research / Thesis File (PDF or Word)' : 'ملف البحث أو الرسالة (PDF أو Word)'}<small>{isEn ? 'Optional · Uploaded directly for reviewers and statisticians' : 'اختياري · يُرفع مباشرة ليتمكن المراجع والإحصائي من فتحه'}</small><input name="research_file" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" /></label>
+                <label>{isEn ? 'Research / Thesis File (PDF or Word)' : 'ملف البحث أو الرسالة (PDF أو Word)'}<small>{isEn ? 'Optional · PDF or Word up to 20 MB, visible only to the staff assigned to your request' : 'اختياري · PDF أو Word حتى ٢٠ ميجابايت، ولا يطّلع عليه إلا الموظف المكلَّف بطلبك'}</small><input name="research_file" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" /></label>
                 <div className="service-groups">
                   {services.map((service) => {
                     const options = fees.filter((fee) => fee.service_id === service.service_id)

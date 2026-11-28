@@ -23,7 +23,7 @@ type QueueRequest = {
   queue_status_code: string
   item_count: number
   has_more: boolean
-  file_url?: string | null
+  research_file_path?: string | null
 }
 type Requester = { researcher_id: string; full_name: string; email: string; applicant_type: 'egyptian' | 'foreign' }
 type RequestItem = { item_id: number; request_id: number; service_id: number; status_id: number; assigned_staff_id: string | null; payment_id?: number | null }
@@ -92,6 +92,8 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
   const [expandedItemIds, setExpandedItemIds] = useState<Set<number>>(new Set())
   const [operationLoading, setOperationLoading] = useState(false)
   const [busyItem, setBusyItem] = useState<number | null>(null)
+  // Short-lived signed URLs for research files in the private bucket, keyed by request.
+  const [fileLinks, setFileLinks] = useState<Record<number, string>>({})
   const singleFlight = useSingleFlight()
   const canViewOverview = staff.role === 'admin' || staff.role === 'viewer'
   const isAdmin = staff.role === 'admin'
@@ -143,7 +145,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
         const itemPromise = requestIds.length
           ? supabase.schema('crdc').from('request_items').select('item_id, request_id, service_id, status_id, assigned_staff_id, payment_id').in('request_id', requestIds).order('item_id')
           : Promise.resolve({ data: [], error: null })
-        const filePromise = requestIds.length ? supabase.schema('crdc').from('service_requests').select('request_id, file_url').in('request_id', requestIds) : Promise.resolve({ data: [], error: null });
+        const filePromise = requestIds.length ? supabase.schema('crdc').from('service_requests').select('request_id, research_file_path').in('request_id', requestIds) : Promise.resolve({ data: [], error: null });
         const [itemResult, statusResult, staffResult, serviceResult, fileResult] = await Promise.all([
           itemPromise,
           supabase.schema('crdc').from('request_statuses').select('status_id, code, name_ar, name_en, sort_order').order('sort_order'),
@@ -190,8 +192,8 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
         }
 
         if (!alive) return
-        const fileMap = new Map(((fileResult.data ?? []) as { request_id: number; file_url: string | null }[]).map((r) => [r.request_id, r.file_url]));
-        setRequests(requestRows.map((r) => ({ ...r, file_url: fileMap.get(r.request_id) ?? null })))
+        const fileMap = new Map(((fileResult.data ?? []) as { request_id: number; research_file_path: string | null }[]).map((r) => [r.request_id, r.research_file_path]));
+        setRequests(requestRows.map((r) => ({ ...r, research_file_path: fileMap.get(r.request_id) ?? null })))
         setPageHasMore(Boolean(fetchedRows[0]?.has_more))
         setItems(itemRows)
         setStatuses((statusResult.data ?? []) as RequestStatus[])
@@ -304,6 +306,14 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
     } catch (assignmentError) {
       setError(friendlyErrorText(assignmentError, { '42501': { ar: 'تم رفض التعيين. تأكّد من أن تخصص الموظف يطابق الخدمة وأنه نشط.', en: 'Assignment denied. Ensure the staff member is active and matches this service.' } }))
     } finally { setBusyRequest(null) }
+  }
+
+  async function openResearchFile(requestId: number, path: string) {
+    if (!supabase) return
+    setError(null)
+    const { data, error: signedError } = await supabase.storage.from('research-files').createSignedUrl(path, 300)
+    if (signedError) { setError(friendlyErrorText(signedError)); return }
+    setFileLinks((current) => ({ ...current, [requestId]: data.signedUrl }))
   }
 
   async function updateStatus(item: RequestItem, statusCode: string, note: string) {
@@ -465,7 +475,9 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
                   <div className="admin-request-heading"><div><span className="request-type">{serviceLabel ? `${serviceLabel} · ` : ''}{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><h2>{request.work_title} <span className="request-number" dir="ltr">#{request.request_id}</span></h2></div><span className="request-card-status">{current ? pickName(current, lang) : t('غير محدد', 'Unspecified')}</span><button type="button" className="quiet-button item-toggle" aria-expanded={expandedItemIds.has(item.item_id)} aria-controls={'item-body-' + item.item_id} onClick={() => setExpandedItemIds((prev) => { const next = new Set(prev); if (next.has(item.item_id)) next.delete(item.item_id); else next.add(item.item_id); return next })} aria-label={expandedItemIds.has(item.item_id) ? t('\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Hide details') : t('\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Show details')}></button></div>
                   <div id={'item-body-' + item.item_id} className="item-collapse" data-open={expandedItemIds.has(item.item_id) ? 'true' : 'false'} inert={!expandedItemIds.has(item.item_id)}>
                   <div className="item-collapse-inner">
-                  <p className="operational-meta">{t('رقم الطلب', 'Request')} <span dir="ltr">#{request.request_id}</span> · {t('البند', 'Item')} <span dir="ltr">#{item.item_id}</span>{request.file_url ? <> · <a className="quiet-button" href={request.file_url} target="_blank" rel="noopener noreferrer">{t('عرض / تحميل البحث', 'View / Download Research')}</a></> : null}</p>
+                  <p className="operational-meta">{t('رقم الطلب', 'Request')} <span dir="ltr">#{request.request_id}</span> · {t('البند', 'Item')} <span dir="ltr">#{item.item_id}</span>{request.research_file_path ? <> · {fileLinks[request.request_id]
+                    ? <a className="quiet-button" href={fileLinks[request.request_id]} target="_blank" rel="noopener noreferrer">{t('فتح ملف البحث (صالح ٥ دقائق)', 'Open research file (valid 5 minutes)')}</a>
+                    : <button type="button" className="quiet-button" onClick={() => void openResearchFile(request.request_id, request.research_file_path!)}>{t('عرض / تحميل البحث', 'View / Download Research')}</button>}</> : null}</p>
                   <form className="operation-form" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void singleFlight(() => updateStatus(item, String(form.get('status')), String(form.get('note') ?? ''))) }}>
                     <label>{t('الحالة التشغيلية', 'Operational Status')}<select name="status" aria-label={t('الحالة التشغيلية', 'Operational Status')} defaultValue="" key={item.status_id} disabled={noNextStatus} aria-describedby={noNextStatus ? `no-next-${item.item_id}` : undefined}><option value="" disabled>{t('اختر الحالة', 'Select status')}</option>{nextStatuses.map((status) => <option value={status.code} key={status.code}>{pickName(status, lang)}</option>)}</select>{noNextStatus && <small id={`no-next-${item.item_id}`}>{current?.code === 'DELIVERED' ? t('تم تسليم هذا البند، ولا توجد حالة تالية.', 'This item has been delivered; there is no next status.') : t('لا يمكن تحديث الحالة قبل اعتماد السداد.', 'The status can be updated only after payment is approved.')}</small>}</label>
                     <label>{t('ملاحظة للسجل', 'History Note')}<input name="note" placeholder={t('اكتب ملاحظة مختصرة (اختياري)', 'Write a brief note (optional)')} /><small>{t('ستظهر الملاحظة للباحث', 'This note will be visible to the researcher')}</small></label>
