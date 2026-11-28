@@ -881,3 +881,5 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 .operational-item .request-card-status{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent);border:1px solid color-mix(in srgb,var(--green) 35%,transparent)}
 .operational-item .request-card-status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 auto}
 [data-theme="dark"] .operational-item .request-card-status{background:color-mix(in srgb,var(--green) 20%,#10181e) !important;border-color:color-mix(in srgb,var(--green) 50%,transparent) !important;color:var(--green) !important}
+
+.request-number{font-size:.7em;font-weight:600;color:var(--muted);white-space:nowrap}
