@@ -28,6 +28,14 @@ type QueueRequest = {
 type Requester = { researcher_id: string; full_name: string; email: string; applicant_type: 'egyptian' | 'foreign' }
 type RequestItem = { item_id: number; request_id: number; service_id: number; status_id: number; assigned_staff_id: string | null; payment_id?: number | null }
 type RequestStatus = { status_id: number; code: string; name_ar: string; name_en?: string | null; sort_order: number }
+// Next statuses operational staff may set from each status. Mirrors the transition check in
+// crdc.set_request_item_status (migration 20261127020000); the database stays the authority.
+const NEXT_OPERATIONAL_STATUSES: Record<string, string[]> = {
+  PAID: ['IN_PROGRESS'],
+  IN_PROGRESS: ['REVISIONS', 'COMPLETED'],
+  REVISIONS: ['IN_PROGRESS'],
+  COMPLETED: ['DELIVERED'],
+}
 type HistoryRow = { history_id: number; item_id: number; status_id: number; changed_at: string; note: string | null }
 type PublicationRow = { submission_id: number; item_id: number; journal_id: number; issue_id: number | null; decision: 'pending' | 'revisions' | 'accepted' | 'rejected'; accepted_at: string | null }
 type Journal = { journal_id: number; name_ar: string; name_en?: string | null }
@@ -446,20 +454,22 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
               {items.map((item) => {
                 const request = requests.find((row) => row.request_id === item.request_id)
                 const current = statusById.get(item.status_id)
+                const nextStatuses = statuses.filter((status) => (NEXT_OPERATIONAL_STATUSES[current?.code ?? ''] ?? []).includes(status.code))
+                const noNextStatus = nextStatuses.length === 0
                 const service = serviceById.get(item.service_id)
                 const serviceLabel = service ? pickName(service, lang) : ''
                 const publication = publications.find((row) => row.item_id === item.item_id)
                 const itemHistory = history.filter((row) => row.item_id === item.item_id)
                 if (!request) return null
                 return <article className="portal-card operational-item" data-testid="assigned-case" data-item-id={item.item_id} key={item.item_id}>
-                  <div className="admin-request-heading"><div><span className="request-type">{serviceLabel ? `${serviceLabel} · ` : ''}{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><h2>{request.work_title}</h2></div><span className="request-card-status">{current ? pickName(current, lang) : t('غير محدد', 'Unspecified')}</span><button type="button" className="quiet-button item-toggle" aria-expanded={expandedItemIds.has(item.item_id)} aria-controls={'item-body-' + item.item_id} onClick={() => setExpandedItemIds((prev) => { const next = new Set(prev); if (next.has(item.item_id)) next.delete(item.item_id); else next.add(item.item_id); return next })} aria-label={expandedItemIds.has(item.item_id) ? t('\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Hide details') : t('\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Show details')}></button></div>
+                  <div className="admin-request-heading"><div><span className="request-type">{serviceLabel ? `${serviceLabel} · ` : ''}{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><h2>{request.work_title} <span className="request-number" dir="ltr">#{request.request_id}</span></h2></div><span className="request-card-status">{current ? pickName(current, lang) : t('غير محدد', 'Unspecified')}</span><button type="button" className="quiet-button item-toggle" aria-expanded={expandedItemIds.has(item.item_id)} aria-controls={'item-body-' + item.item_id} onClick={() => setExpandedItemIds((prev) => { const next = new Set(prev); if (next.has(item.item_id)) next.delete(item.item_id); else next.add(item.item_id); return next })} aria-label={expandedItemIds.has(item.item_id) ? t('\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Hide details') : t('\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Show details')}></button></div>
                   <div id={'item-body-' + item.item_id} className="item-collapse" data-open={expandedItemIds.has(item.item_id) ? 'true' : 'false'} inert={!expandedItemIds.has(item.item_id)}>
                   <div className="item-collapse-inner">
                   <p className="operational-meta">{t('رقم الطلب', 'Request')} <span dir="ltr">#{request.request_id}</span> · {t('البند', 'Item')} <span dir="ltr">#{item.item_id}</span>{request.file_url ? <> · <a className="quiet-button" href={request.file_url} target="_blank" rel="noopener noreferrer">{t('عرض / تحميل البحث', 'View / Download Research')}</a></> : null}</p>
                   <form className="operation-form" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void singleFlight(() => updateStatus(item, String(form.get('status')), String(form.get('note') ?? ''))) }}>
-                    <label>{t('الحالة التشغيلية', 'Operational Status')}<select name="status" aria-label={t('الحالة التشغيلية', 'Operational Status')} defaultValue=""><option value="" disabled>{t('اختر الحالة', 'Select status')}</option>{statuses.filter((status) => ['IN_PROGRESS', 'REVISIONS', 'COMPLETED', 'DELIVERED'].includes(status.code)).map((status) => <option value={status.code} key={status.code}>{pickName(status, lang)}</option>)}</select></label>
+                    <label>{t('الحالة التشغيلية', 'Operational Status')}<select name="status" aria-label={t('الحالة التشغيلية', 'Operational Status')} defaultValue="" key={item.status_id} disabled={noNextStatus} aria-describedby={noNextStatus ? `no-next-${item.item_id}` : undefined}><option value="" disabled>{t('اختر الحالة', 'Select status')}</option>{nextStatuses.map((status) => <option value={status.code} key={status.code}>{pickName(status, lang)}</option>)}</select>{noNextStatus && <small id={`no-next-${item.item_id}`}>{current?.code === 'DELIVERED' ? t('تم تسليم هذا البند، ولا توجد حالة تالية.', 'This item has been delivered; there is no next status.') : t('لا يمكن تحديث الحالة قبل اعتماد السداد.', 'The status can be updated only after payment is approved.')}</small>}</label>
                     <label>{t('ملاحظة للسجل', 'History Note')}<input name="note" placeholder={t('اكتب ملاحظة مختصرة (اختياري)', 'Write a brief note (optional)')} /><small>{t('ستظهر الملاحظة للباحث', 'This note will be visible to the researcher')}</small></label>
-                    <button className="primary-button" disabled={busyItem !== null}>{busyItem === item.item_id ? t('جارٍ الحفظ...', 'Saving...') : t('حفظ الحالة', 'Save Status')}</button>
+                    <button className="primary-button" disabled={busyItem !== null || noNextStatus}>{busyItem === item.item_id ? t('جارٍ الحفظ...', 'Saving...') : t('حفظ الحالة', 'Save Status')}</button>
                   </form>
                   <section className="timeline"><h4>{t('سجل الحالة', 'Status History')}</h4>{itemHistory.length ? itemHistory.map((entry) => <div className="timeline-row" key={entry.history_id}><span className="timeline-dot" /><div><strong>{(() => { const s = statusById.get(entry.status_id); return s ? pickName(s, lang) : t('تحديث', 'Update') })()}</strong>{entry.note && <p>{entry.note}</p>}<time dateTime={entry.changed_at}>{formatDate(entry.changed_at, lang)}</time></div></div>) : <p className="empty-state">{t('لا توجد تحديثات بعد.', 'No visible updates yet.')}</p>}</section>
                   {publication && <form className="publication-editor" onSubmit={(event) => { event.preventDefault(); const formElement = event.currentTarget; void singleFlight(() => updatePublication(item.item_id, formElement)) }}>
