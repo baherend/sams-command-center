@@ -1,5 +1,5 @@
 BEGIN;
-select plan(19);
+select plan(22);
 
 -- Synthetic researcher, request and item.
 INSERT INTO auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -64,6 +64,20 @@ SELECT ok((SELECT sent_at IS NOT NULL AND last_error IS NULL FROM crdc.notificat
 UPDATE crdc.notification_outbox SET sent_at=NULL, claimed_at=NULL, attempts=5;
 SET LOCAL ROLE service_role;
 SELECT is((SELECT count(*) FROM crdc.claim_status_emails(10))::int, 0, 'an email that failed 5 times is not retried');
+RESET ROLE;
+
+-- Stale emails are skipped, never sent
+DELETE FROM crdc.notification_outbox;
+INSERT INTO crdc.request_status_history(item_id,status_id,note)
+SELECT current_setting('test.r9.item')::bigint, status_id, 'R9 completed' FROM crdc.request_statuses WHERE code='COMPLETED';
+UPDATE crdc.notification_outbox SET created_at = now() - interval '49 hours';
+SET LOCAL ROLE service_role;
+SELECT is((SELECT count(*) FROM crdc.claim_status_emails(10))::int, 0, 'an email older than 48 hours is not claimed');
+RESET ROLE;
+SELECT ok((SELECT skipped_at IS NOT NULL AND sent_at IS NULL FROM crdc.notification_outbox), 'it is marked skipped, not sent');
+DELETE FROM r9_ids; INSERT INTO r9_ids SELECT outbox_id FROM crdc.notification_outbox;
+SET LOCAL ROLE service_role;
+SELECT throws_ok($$SELECT crdc.finish_status_email((SELECT outbox_id FROM r9_ids))$$, 'P0002', NULL, 'a skipped email cannot be marked sent');
 RESET ROLE;
 
 SELECT * FROM finish();
