@@ -887,7 +887,8 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 /* ---------------------------------------------------------------------
    Request progress (researcher "My Requests" cards and request detail).
    Teal fills each completed stage, amber marks a stage waiting on the
-   researcher's revisions, navy fills every stage once delivered. The
+   researcher's revisions, deep green fills every stage once delivered
+   (dark enough to tell apart from the teal), grey if the journal rejected. The
    stage count and status text always say the same thing in words.
    --------------------------------------------------------------------- */
 .progress-steps{display:grid;gap:6px;margin-top:4px}
@@ -895,7 +896,8 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 .progress-step{display:block;height:6px;border-radius:3px;background:#d5dbe0}
 .progress-step.is-filled{background:var(--orange,#00a3a9)}
 .progress-step.is-attention{background:#e8920c}
-.progress-done .progress-step.is-filled{background:var(--green,#063454)}
+.progress-done .progress-step.is-filled{background:#1e7b3a}
+.progress-done.progress-neutral .progress-step.is-filled{background:#5b6770}
 .progress-label{font-size:10px;color:var(--muted)}
 .request-item .progress-steps{margin:12px 0 4px}
 .request-progress-block{grid-column:1/-1;display:grid;gap:6px;padding-top:6px;padding-left:28px}
@@ -906,11 +908,13 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 .request-action-note{font-weight:400;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .request-detail-card>.request-action{margin:0 0 16px}
 .request-card-needs-action{border-color:#f0c27a}
-.request-card-done .request-card-status{background:var(--green,#063454);color:#ffffff}
+.request-card-done .request-card-status{background:#1e7b3a;color:#ffffff}
 .nav-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-inline-start:6px;padding:0 5px;border-radius:99px;background:#e8920c;color:#2b1a00;font-size:10px;font-weight:700;line-height:1}
 [data-theme="dark"] .progress-step:not(.is-filled):not(.is-attention){background:#2c3a46}
 [data-theme="dark"] .request-action.is-researcher{background:#3a2a10;color:#ffd08a}
 [data-theme="dark"] .request-action.is-center{background:#16222b;color:#b5c0c8}
 /* The generic dark rule for [class*="card"] uses !important, so these overrides need it too. */
 [data-theme="dark"] .request-card.request-card-needs-action{border-color:#8a5d1c !important}
-[data-theme="dark"] .request-card-done .request-card-status{background-color:#1d5f8f !important;color:#ffffff !important}
+[data-theme="dark"] .request-card-done .request-card-status{background-color:#1f6f3a !important;color:#ffffff !important}
+[data-theme="dark"] .progress-done .progress-step.is-filled{background:#43b56a}
+[data-theme="dark"] .progress-done.progress-neutral .progress-step.is-filled{background:#76838d}
