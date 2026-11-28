@@ -891,3 +891,4 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 .stage-small-sample{color:var(--muted);font-size:10px}
 [data-theme="dark"] .stage-highlights{color:#c4ced5}
 [data-theme="dark"] .stage-table tr.is-slowest th,[data-theme="dark"] .stage-table tr.is-slowest td{background:#3a2a10}
+.stage-split{display:block;color:var(--muted);font-size:10px;margin-top:2px}

@@ -94,7 +94,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
   const [busyItem, setBusyItem] = useState<number | null>(null)
   // Short-lived signed URLs for research files in the private bucket, keyed by request.
   const [fileLinks, setFileLinks] = useState<Record<number, string>>({})
-  // Open items per reviewer/statistician, shown while assigning. Admin only; refreshed after each assignment.
+  // Workable items per reviewer/statistician, shown while assigning. Admin only; refreshed after each assignment.
   const [workload, setWorkload] = useState<Map<string, { open: number; revisions: number }>>(new Map())
   const [workloadVersion, setWorkloadVersion] = useState(0)
   const singleFlight = useSingleFlight()
@@ -243,8 +243,9 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
     const load = workload.get(staffId)
     if (!load) return ''
     const count = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'ar-EG').format(load.open)
-    if (load.open === 0) return t(' · بدون بنود مفتوحة', ' · no open items')
-    return lang === 'en' ? ` · ${load.open} open item${load.open === 1 ? '' : 's'}` : ` · ${count} ${load.open === 1 ? 'بند مفتوح' : load.open === 2 ? 'بندان مفتوحان' : load.open <= 10 ? 'بنود مفتوحة' : 'بندًا مفتوحًا'}`
+    // Workable items only (paid, in progress, in revisions); items still awaiting payment are not counted.
+    if (load.open === 0) return t(' · بدون بنود قيد العمل', ' · no items in hand')
+    return lang === 'en' ? ` · ${load.open} item${load.open === 1 ? '' : 's'} in hand` : ` · ${load.open === 1 ? 'بند' : load.open === 2 ? 'بندان' : `${count} ${load.open <= 10 ? 'بنود' : 'بندًا'}`} قيد العمل`
   }
 
   const countFor = (metric: string, category: string) =>

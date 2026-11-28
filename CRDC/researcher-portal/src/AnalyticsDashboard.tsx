@@ -16,6 +16,8 @@ type StageRow = {
   status_code: string; status_name_ar: string; status_name_en?: string | null
   finished_count: number; median_days: number | null; avg_days: number | null
   waiting_count: number; waiting_median_days: number | null
+  // Payment order only: the stint split at the receipt submission.
+  split_count?: number | null; researcher_median_days?: number | null; treasury_median_days?: number | null
 }
 // Below this many finished items a median says little, so it is flagged rather than highlighted.
 const MIN_STAGE_SAMPLE = 5
@@ -25,6 +27,9 @@ const normalizeStages = (raw: unknown): StageRow[] => list<StageRow>(raw).map((r
   median_days: r.median_days == null ? null : n(r.median_days),
   avg_days: r.avg_days == null ? null : n(r.avg_days),
   waiting_median_days: r.waiting_median_days == null ? null : n(r.waiting_median_days),
+  split_count: r.split_count == null ? null : n(r.split_count),
+  researcher_median_days: r.researcher_median_days == null ? null : n(r.researcher_median_days),
+  treasury_median_days: r.treasury_median_days == null ? null : n(r.treasury_median_days),
 }))
 
 function StageDurations({ rows }: { rows: StageRow[] }) {
@@ -33,13 +38,17 @@ function StageDurations({ rows }: { rows: StageRow[] }) {
   const days = (value: number | null) => value == null ? '—' : `${num.format(value)} ${isEn ? 'd' : 'يوم'}`
   const reliable = rows.filter((row) => row.median_days != null && row.finished_count >= MIN_STAGE_SAMPLE)
   const slowest = reliable.reduce<StageRow | null>((top, row) => (top === null || (row.median_days ?? 0) > (top.median_days ?? 0) ? row : top), null)
+  // Payment order mixes the researcher paying and the treasury reviewing; say which part is long.
+  const split = (row: StageRow) => row.researcher_median_days == null || row.treasury_median_days == null ? null
+    : isEn ? `researcher ${days(row.researcher_median_days)} · treasury ${days(row.treasury_median_days)}`
+      : `الباحث ${days(row.researcher_median_days)} · الخزينة ${days(row.treasury_median_days)}`
   const mostWaiting = rows.reduce<StageRow | null>((top, row) => (row.waiting_count > 0 && (top === null || row.waiting_count > top.waiting_count) ? row : top), null)
   return <>
     <p className="card-description">{isEn
-      ? 'Median: half of the items left the stage faster than this. Items still in a stage are shown separately with how long they have waited so far.'
-      : 'الوسيط: نصف البنود خرجت من المرحلة في مدة أقل من هذا الرقم. البنود التي ما زالت في المرحلة تظهر منفصلة مع مدة انتظارها حتى الآن.'}</p>
+      ? 'Median: half of the items left the stage faster than this. Items still in a stage are shown separately with how long they have waited so far, and always include older requests, whatever period is selected.'
+      : 'الوسيط: نصف البنود خرجت من المرحلة في مدة أقل من هذا الرقم. البنود التي ما زالت في المرحلة تظهر منفصلة مع مدة انتظارها حتى الآن، وتشمل الطلبات القديمة دائمًا مهما كانت الفترة المختارة.'}</p>
     {(slowest || mostWaiting) && <ul className="stage-highlights">
-      {slowest && <li>{isEn ? 'Slowest stage: ' : 'أطول مرحلة: '}<strong>{name(slowest)}</strong>{isEn ? ', median ' : '، بوسيط '}<strong>{days(slowest.median_days)}</strong></li>}
+      {slowest && <li>{isEn ? 'Slowest stage: ' : 'أطول مرحلة: '}<strong>{name(slowest)}</strong>{isEn ? ', median ' : '، بوسيط '}<strong>{days(slowest.median_days)}</strong>{split(slowest) && <> ({split(slowest)})</>}</li>}
       {mostWaiting && <li>{isEn ? 'Most items waiting now: ' : 'أكثر مرحلة فيها بنود منتظرة الآن: '}<strong>{name(mostWaiting)}</strong>{isEn ? ` (${num.format(mostWaiting.waiting_count)} items)` : ` (${num.format(mostWaiting.waiting_count)} بند)`}</li>}
     </ul>}
     <div className="analytics-table-wrap">
@@ -54,7 +63,7 @@ function StageDurations({ rows }: { rows: StageRow[] }) {
         <tbody>{rows.map((row) => <tr key={row.status_code} className={row === slowest ? 'is-slowest' : undefined}>
           <th scope="row">{name(row)}</th>
           <td dir="ltr">{num.format(row.finished_count)}</td>
-          <td>{days(row.median_days)}{row.median_days != null && row.finished_count < MIN_STAGE_SAMPLE && <small className="stage-small-sample">{isEn ? ' (small sample)' : ' (عينة صغيرة)'}</small>}</td>
+          <td>{days(row.median_days)}{row.median_days != null && row.finished_count < MIN_STAGE_SAMPLE && <small className="stage-small-sample">{isEn ? ' (small sample)' : ' (عينة صغيرة)'}</small>}{split(row) && <small className="stage-split">{split(row)}</small>}</td>
           <td dir="ltr">{num.format(row.waiting_count)}</td>
           <td>{days(row.waiting_median_days)}</td>
         </tr>)}</tbody>
