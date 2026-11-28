@@ -43,3 +43,5 @@ The API key is set by the account owner with `supabase secrets set`; it is never
 - [ ] Center approves using its seal and the academy logo in the email header. The PNGs are in
       `CRDC/researcher-portal/public/brand/email/` (112 px, shown at 48 px) and load from `PORTAL_URL`
       (or `LOGO_BASE_URL`); clients that block images show the text header instead.
+      Known limitation, accepted: the Gmail Android app in dark mode inverts the logo images. Light mode,
+      Gmail web and Outlook show them as designed.
