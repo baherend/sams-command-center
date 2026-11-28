@@ -4,6 +4,8 @@
 -- crdc.notification_outbox in the same transaction as the status change. The Edge Function
 -- send-status-emails claims pending rows, sends them through the email provider and marks them sent.
 -- A failed send is retried up to 5 times; nothing is lost if the provider is down.
+-- An email still unsent 48 hours after the status change is skipped, never sent: if sending is
+-- switched on later (or the provider is down for days), researchers do not get a burst of stale news.
 --
 -- The outbox stores no email address, name or note: the function reads the address at send time.
 -- Only service_role can claim or finish rows. No anon or authenticated access.
@@ -17,10 +19,12 @@ create table crdc.notification_outbox (
   created_at timestamptz not null default now(),
   claimed_at timestamptz,
   sent_at    timestamptz,
+  skipped_at timestamptz,
   attempts   smallint not null default 0 check (attempts between 0 and 5),
   last_error text check (char_length(last_error) <= 500)
 );
-create index notification_outbox_pending on crdc.notification_outbox (outbox_id) where sent_at is null;
+create index notification_outbox_pending on crdc.notification_outbox (outbox_id)
+  where sent_at is null and skipped_at is null;
 
 alter table crdc.notification_outbox enable row level security;
 revoke all on crdc.notification_outbox from public, anon, authenticated;
@@ -48,7 +52,8 @@ create trigger queue_status_email after insert on crdc.request_status_history
   for each row execute function crdc.queue_status_email();
 
 -- Claim up to p_limit pending emails. Rows claimed more than 10 minutes ago without being finished
--- are claimable again (the sender crashed). Each claim counts as an attempt.
+-- are claimable again (the sender crashed). Each claim counts as an attempt. Rows older than
+-- 48 hours are marked skipped first and never claimed.
 create function crdc.claim_status_emails(p_limit integer default 20)
 returns table (outbox_id bigint, event text, request_id bigint, recipient text,
                service_ar text, service_en text, attempts smallint)
@@ -58,10 +63,16 @@ begin
   if p_limit is null or p_limit not between 1 and 100 then
     raise exception 'p_limit must be between 1 and 100' using errcode = '22023';
   end if;
+  update crdc.notification_outbox o
+  set skipped_at = now(), claimed_at = null,
+      last_error = 'Skipped: not sent within 48 hours of the status change'
+  where o.sent_at is null and o.skipped_at is null
+    and o.created_at < now() - interval '48 hours'
+    and (o.claimed_at is null or o.claimed_at < now() - interval '10 minutes');
   return query
   with picked as (
     select o.outbox_id from crdc.notification_outbox o
-    where o.sent_at is null and o.attempts < 5
+    where o.sent_at is null and o.skipped_at is null and o.attempts < 5
       and (o.claimed_at is null or o.claimed_at < now() - interval '10 minutes')
     order by o.outbox_id
     limit p_limit
@@ -90,7 +101,7 @@ begin
   set sent_at    = case when p_error is null then now() end,
       last_error = left(p_error, 500),
       claimed_at = null
-  where o.outbox_id = p_outbox_id and o.sent_at is null;
+  where o.outbox_id = p_outbox_id and o.sent_at is null and o.skipped_at is null;
   if not found then
     raise exception 'Pending email not found' using errcode = 'P0002';
   end if;

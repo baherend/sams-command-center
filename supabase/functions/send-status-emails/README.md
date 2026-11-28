@@ -15,7 +15,8 @@ Emails a researcher when one of their service items reaches a status they must a
 
 1. A trigger on `crdc.request_status_history` (migration `20261128200000_crdc_status_email_outbox.sql`) adds a row to `crdc.notification_outbox` in the same transaction as the status change. If the change rolls back, no email is queued.
 2. This function, called on a schedule with the service role key, claims up to 20 pending rows (`crdc.claim_status_emails`), sends each through Resend, and records the result (`crdc.finish_status_email`).
-3. A failed send is retried on a later run, up to 5 attempts. A row claimed but not finished for 10 minutes is claimable again. Delivery is at-least-once: a crash between sending and recording can repeat one email.
+3. An email not sent within 48 hours of the status change is skipped and never sent, so switching sending on late (or a long provider outage) does not deliver a burst of stale news. Skipped rows keep `skipped_at` and a reason in `last_error`.
+4. A failed send is retried on a later run, up to 5 attempts. A row claimed but not finished for 10 minutes is claimable again. Delivery is at-least-once: a crash between sending and recording can repeat one email.
 
 The outbox stores no address, name, title or note. The email contains the service name and request number only, and links to the portal; notes, amounts and identity data stay behind sign-in. Only `service_role` can read the queue or call the two functions.
 
