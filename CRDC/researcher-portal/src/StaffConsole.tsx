@@ -94,6 +94,9 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
   const [busyItem, setBusyItem] = useState<number | null>(null)
   // Short-lived signed URLs for research files in the private bucket, keyed by request.
   const [fileLinks, setFileLinks] = useState<Record<number, string>>({})
+  // Open items per reviewer/statistician, shown while assigning. Admin only; refreshed after each assignment.
+  const [workload, setWorkload] = useState<Map<string, { open: number; revisions: number }>>(new Map())
+  const [workloadVersion, setWorkloadVersion] = useState(0)
   const singleFlight = useSingleFlight()
   const canViewOverview = staff.role === 'admin' || staff.role === 'viewer'
   const isAdmin = staff.role === 'admin'
@@ -223,6 +226,27 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
     return () => { alive = false }
   }, [isAdmin, canOperate, view, filterStatus, filterWorkType, search, pageIndex, pageCursor])
 
+  useEffect(() => {
+    if (!isAdmin || view !== 'requests' || !supabase) return
+    let alive = true
+    void (async () => {
+      const { data, error: workloadError } = await supabase.schema('crdc').rpc('get_staff_workload')
+      // Workload is a hint for the admin; if it cannot load, assignment still works without it.
+      if (!alive || workloadError) return
+      setWorkload(new Map(((data ?? []) as { staff_id: string; open_items: number; revisions_items: number }[])
+        .map((row) => [row.staff_id, { open: Number(row.open_items), revisions: Number(row.revisions_items) }])))
+    })()
+    return () => { alive = false }
+  }, [isAdmin, view, workloadVersion])
+
+  const workloadText = (staffId: string) => {
+    const load = workload.get(staffId)
+    if (!load) return ''
+    const count = new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'ar-EG').format(load.open)
+    if (load.open === 0) return t(' · بدون بنود مفتوحة', ' · no open items')
+    return lang === 'en' ? ` · ${load.open} open item${load.open === 1 ? '' : 's'}` : ` · ${count} ${load.open === 1 ? 'بند مفتوح' : load.open === 2 ? 'بندان مفتوحان' : load.open <= 10 ? 'بنود مفتوحة' : 'بندًا مفتوحًا'}`
+  }
+
   const countFor = (metric: string, category: string) =>
     Number(rows.find((row) => row.metric === metric && row.category === category)?.request_count ?? 0)
   const total = countFor('total', 'all')
@@ -301,6 +325,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
       if (updateError) throw updateError
       if (!(data ?? []).length) throw new UiError('تعذّر تأكيد تعيين البند. حدّث القائمة وراجع الطلب.', 'Could not confirm item assignment. Refresh and review.')
       setItems((current) => current.map((row) => row.item_id === item.item_id ? { ...row, assigned_staff_id: staffId } : row))
+      setWorkloadVersion((version) => version + 1)
       const service = serviceById.get(item.service_id); const serviceLabel = service ? pickName(service, lang) : t('الخدمة', 'Service')
       setNotice({ ar: `تم تعيين ${ROLE_NAMES[selectedStaff.role].ar} ${selectedStaff.full_name} على بند ${serviceLabel} في الطلب رقم ${request.request_id}.`, en: `Assigned ${ROLE_NAMES[selectedStaff.role].en} ${staffName(selectedStaff, 'en')} to ${serviceLabel} on request #${request.request_id}.` })
     } catch (assignmentError) {
@@ -441,7 +466,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
                             {t('إصدار أمر الدفع', 'Issue Payment Order')}
                           </button>
                         </div>}
-                        <div className="admin-item-assignments">{requestItems.map((item) => { const service = serviceById.get(item.service_id); const serviceLabel = service ? pickName(service, lang) : t('خدمة', 'Service'); const itemStatus = statusById.get(item.status_id); const eligibleStaff = assignableStaff.filter((member) => roleMatchesService(member.role, item.service_id)); return (<div className="admin-item-assignment-row" key={item.item_id}><div className="admin-item-assignment-meta"><strong>{serviceLabel}</strong>{itemStatus && <small className="item-status-badge">{pickName(itemStatus, lang)}</small>}</div><label className="admin-item-assignment-field">{t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')}<select aria-label={t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')} value={item.assigned_staff_id ?? ''} disabled={busyRequest !== null} onChange={(event) => { const staffId = event.target.value; void singleFlight(() => assignItem(request, item, staffId)) }}><option value="">{t('اختر موظفًا نشطًا', 'Select an active staff member')}</option>{eligibleStaff.map((member) => <option value={member.staff_id} key={member.staff_id}>{staffName(member, lang)} · {ROLE_NAMES[member.role][lang]}</option>)}</select></label></div>) })}</div>
+                        <div className="admin-item-assignments">{requestItems.map((item) => { const service = serviceById.get(item.service_id); const serviceLabel = service ? pickName(service, lang) : t('خدمة', 'Service'); const itemStatus = statusById.get(item.status_id); const eligibleStaff = assignableStaff.filter((member) => roleMatchesService(member.role, item.service_id)); return (<div className="admin-item-assignment-row" key={item.item_id}><div className="admin-item-assignment-meta"><strong>{serviceLabel}</strong>{itemStatus && <small className="item-status-badge">{pickName(itemStatus, lang)}</small>}</div><label className="admin-item-assignment-field">{t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')}<select aria-label={t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')} value={item.assigned_staff_id ?? ''} disabled={busyRequest !== null} onChange={(event) => { const staffId = event.target.value; void singleFlight(() => assignItem(request, item, staffId)) }}><option value="">{t('اختر موظفًا نشطًا', 'Select an active staff member')}</option>{eligibleStaff.map((member) => <option value={member.staff_id} key={member.staff_id}>{staffName(member, lang)} · {ROLE_NAMES[member.role][lang]}{workloadText(member.staff_id)}</option>)}</select></label></div>) })}</div>
                         {busyRequest === request.request_id && <span className="assignment-saving">{t('جارٍ حفظ التعيين...', 'Saving assignment...')}</span>}
                       </div>
                     </article>

@@ -12,6 +12,57 @@ type Kpis = {
 type ServiceRow = { service_code: string; service_name_ar: string; service_name_en?: string | null; item_count: number; revenue_egp: number; revenue_usd: number }
 type StatusRow = { status_code: string; status_name_ar: string; status_name_en?: string | null; item_count: number }
 type TrendRow = { month: string; request_count: number; revenue_egp: number; revenue_usd: number }
+type StageRow = {
+  status_code: string; status_name_ar: string; status_name_en?: string | null
+  finished_count: number; median_days: number | null; avg_days: number | null
+  waiting_count: number; waiting_median_days: number | null
+}
+// Below this many finished items a median says little, so it is flagged rather than highlighted.
+const MIN_STAGE_SAMPLE = 5
+const normalizeStages = (raw: unknown): StageRow[] => list<StageRow>(raw).map((r) => ({
+  ...r,
+  finished_count: n(r.finished_count), waiting_count: n(r.waiting_count),
+  median_days: r.median_days == null ? null : n(r.median_days),
+  avg_days: r.avg_days == null ? null : n(r.avg_days),
+  waiting_median_days: r.waiting_median_days == null ? null : n(r.waiting_median_days),
+}))
+
+function StageDurations({ rows }: { rows: StageRow[] }) {
+  const { lang, isEn } = useI18n()
+  const name = (row: StageRow) => pickName({ name_ar: row.status_name_ar, name_en: row.status_name_en }, lang)
+  const days = (value: number | null) => value == null ? '—' : `${num.format(value)} ${isEn ? 'd' : 'يوم'}`
+  const reliable = rows.filter((row) => row.median_days != null && row.finished_count >= MIN_STAGE_SAMPLE)
+  const slowest = reliable.reduce<StageRow | null>((top, row) => (top === null || (row.median_days ?? 0) > (top.median_days ?? 0) ? row : top), null)
+  const mostWaiting = rows.reduce<StageRow | null>((top, row) => (row.waiting_count > 0 && (top === null || row.waiting_count > top.waiting_count) ? row : top), null)
+  return <>
+    <p className="card-description">{isEn
+      ? 'Median: half of the items left the stage faster than this. Items still in a stage are shown separately with how long they have waited so far.'
+      : 'الوسيط: نصف البنود خرجت من المرحلة في مدة أقل من هذا الرقم. البنود التي ما زالت في المرحلة تظهر منفصلة مع مدة انتظارها حتى الآن.'}</p>
+    {(slowest || mostWaiting) && <ul className="stage-highlights">
+      {slowest && <li>{isEn ? 'Slowest stage: ' : 'أطول مرحلة: '}<strong>{name(slowest)}</strong>{isEn ? ', median ' : '، بوسيط '}<strong>{days(slowest.median_days)}</strong></li>}
+      {mostWaiting && <li>{isEn ? 'Most items waiting now: ' : 'أكثر مرحلة فيها بنود منتظرة الآن: '}<strong>{name(mostWaiting)}</strong>{isEn ? ` (${num.format(mostWaiting.waiting_count)} items)` : ` (${num.format(mostWaiting.waiting_count)} بند)`}</li>}
+    </ul>}
+    <div className="analytics-table-wrap">
+      <table className="analytics-table stage-table">
+        <thead><tr>
+          <th scope="col">{isEn ? 'Stage' : 'المرحلة'}</th>
+          <th scope="col">{isEn ? 'Items that left it' : 'بنود خرجت منها'}</th>
+          <th scope="col">{isEn ? 'Median time' : 'الوسيط'}</th>
+          <th scope="col">{isEn ? 'Waiting now' : 'منتظرة الآن'}</th>
+          <th scope="col">{isEn ? 'Waited so far (median)' : 'انتظرت حتى الآن (الوسيط)'}</th>
+        </tr></thead>
+        <tbody>{rows.map((row) => <tr key={row.status_code} className={row === slowest ? 'is-slowest' : undefined}>
+          <th scope="row">{name(row)}</th>
+          <td dir="ltr">{num.format(row.finished_count)}</td>
+          <td>{days(row.median_days)}{row.median_days != null && row.finished_count < MIN_STAGE_SAMPLE && <small className="stage-small-sample">{isEn ? ' (small sample)' : ' (عينة صغيرة)'}</small>}</td>
+          <td dir="ltr">{num.format(row.waiting_count)}</td>
+          <td>{days(row.waiting_median_days)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </>
+}
+
 type Dashboard = {
   kpis: Kpis; by_service: ServiceRow[]; by_status: StatusRow[]; monthly_trend: TrendRow[]
   applicant_mix: { egyptian_requests: number; foreign_requests: number }
@@ -171,6 +222,7 @@ export default function AnalyticsDashboard() {
   currentLocale = isEn ? 'en-US' : 'ar-EG'
   const [days, setDays] = useState<Days>(null)
   const [data, setData] = useState<Dashboard | null>(null)
+  const [stages, setStages] = useState<StageRow[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<LocalizedText | null>(null)
   const [reload, setReload] = useState(0)
@@ -182,10 +234,17 @@ export default function AnalyticsDashboard() {
     void (async () => {
       try {
         if (!supabase) throw new UiError('الخدمة غير متاحة حاليًا. يُرجى المحاولة بعد قليل.', 'Service is currently unavailable. Please try again shortly.')
-        const { data: raw, error: rpcError } = await supabase.schema('crdc').rpc('get_analytics_dashboard', { p_days: days })
-        if (rpcError) throw rpcError
-        const parsed = normalize(raw)
-        if (alive) setData(parsed)
+        const [dashboard, stageResult] = await Promise.all([
+          supabase.schema('crdc').rpc('get_analytics_dashboard', { p_days: days }),
+          supabase.schema('crdc').rpc('get_stage_durations', { p_days: days }),
+        ])
+        if (dashboard.error) throw dashboard.error
+        const parsed = normalize(dashboard.data)
+        if (alive) {
+          setData(parsed)
+          // Stage times are an extra panel: if they fail, the rest of the dashboard still shows.
+          setStages(stageResult.error ? null : normalizeStages(stageResult.data))
+        }
       } catch (loadError) {
         if (alive) { setData(null); setError(friendlyErrorText(loadError)) }
       } finally {
@@ -246,6 +305,11 @@ export default function AnalyticsDashboard() {
               <div className="staff-section-heading"><div><span className="eyebrow">{isEn ? 'Workflow Stages' : 'مراحل العمل'}</span><h2 id="an-status">{isEn ? 'Items by Status' : 'البنود حسب الحالة'}</h2></div></div>
               <BarList label={isEn ? 'Items count per status' : 'عدد البنود لكل حالة'} rows={data.by_status.map((s) => ({ key: s.status_code, name: pickName({ name_ar: s.status_name_ar, name_en: s.status_name_en }, lang), value: s.item_count }))} />
             </section>
+
+            {stages && <section className="portal-card wide" aria-labelledby="an-stages" data-testid="stage-durations">
+              <div className="staff-section-heading"><div><span className="eyebrow">{isEn ? 'Where requests wait' : 'أين تنتظر الطلبات'}</span><h2 id="an-stages">{isEn ? 'Time Spent in Each Stage' : 'المدة في كل مرحلة'}</h2></div></div>
+              <StageDurations rows={stages} />
+            </section>}
 
             <section className="portal-card" aria-labelledby="an-mix">
               <div className="staff-section-heading"><div><span className="eyebrow">{isEn ? 'Applicant Category' : 'فئة الباحث'}</span><h2 id="an-mix">{isEn ? 'Egyptian vs. International' : 'مصريون ووافدون'}</h2></div></div>
