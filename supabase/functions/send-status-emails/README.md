@@ -11,7 +11,7 @@ Emails a researcher when one of their service items reaches a status they must a
 | Publication decision `accepted` | The paper was accepted for publication |
 | Publication decision `rejected` | The editorial board's decision, worded neutrally |
 
-`SUBMITTED`, `PAID` and `IN_PROGRESS` send nothing, and neither do the publication decisions `pending` and `revisions` (a revisions request already arrives through the `REVISIONS` status). Each submission emails once per outcome: a decision that moves away and back is not announced twice.
+`SUBMITTED`, `PAID` and `IN_PROGRESS` send nothing, and neither do the publication decisions `pending` and `revisions` (a revisions request already arrives through the `REVISIONS` status). Decision emails wait 10 minutes before they can be sent, and a later decision supersedes an unsent earlier one, so a decision corrected right away (accepted → rejected) announces only the final one. One email per submission and outcome: a decision that moves away and back is not announced twice; an email that was skipped and never sent is queued again when its outcome returns. Once an email has gone out, a later different decision is announced too.
 
 ## How it works
 

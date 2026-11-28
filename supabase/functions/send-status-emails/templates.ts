@@ -71,6 +71,9 @@ const COPY: Record<StatusEvent, { ar: Copy; en: Copy }> = {
   },
 }
 
+export const isStatusEvent = (value: unknown): value is StatusEvent =>
+  typeof value === 'string' && Object.prototype.hasOwnProperty.call(COPY, value)
+
 const esc = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
