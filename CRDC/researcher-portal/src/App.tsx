@@ -320,7 +320,7 @@ export default function App() {
     return (<><ResearcherPortal profile={profile} onSignOut={signOut} onProfileUpdated={setProfile} /><Suspense fallback={null}><AssistantWidget audience={profile.applicant_type === 'foreign' ? 'expat' : 'egyptian'} /></Suspense></>)
   }
 
-  if (session && staff) return (<><Suspense fallback={<div className="loading" aria-busy="true"><span className="spinner" /> {t('بنحمّل لوحة الموظفين...', 'Loading staff console...')}</div>}><StaffConsole staff={staff} onSignOut={signOut} /></Suspense><Suspense fallback={null}><AssistantWidget audience="staff" /></Suspense></>)
+  if (session && staff) return (<><Suspense fallback={<div className="loading" aria-busy="true"><span className="spinner" /> {t('جارٍ تحميل لوحة الموظفين...', 'Loading staff console...')}</div>}><StaffConsole staff={staff} onSignOut={signOut} /></Suspense><Suspense fallback={null}><AssistantWidget audience="staff" /></Suspense></>)
 
   if (session && inactiveStaff) {
     return <main className="setup-screen" dir={dir}><div className="setup-card"><span className="brand-mark">{isEn ? 'C' : 'م'}</span><span className="eyebrow">{t('حساب موظف', 'Staff Account')}</span><h1>{t('الحساب غير مفعّل', 'Account Inactive')}</h1><p>{t('حساب الموظف هذا موقوف حاليًا. يُرجى التواصل مع إدارة المركز لتفعيله.', 'This staff account is currently inactive. Contact center administration to activate it.')}</p><button className="primary-button" onClick={signOut}>{t('تسجيل الخروج', 'Sign Out')}</button></div></main>
@@ -428,8 +428,8 @@ export default function App() {
                 </div>
               </div>
               {!forgotPassword && <div className="mode-switch" role="tablist" aria-label={t('نوع العملية', 'Action Type')}>
-                <button className={mode === 'sign-in' ? 'active' : ''} onClick={() => { setMode('sign-in'); setNotice(null); setError(null); setConfirmationPending(false) }}>{t('تسجيل الدخول', 'Sign In')}</button>
-                <button className={mode === 'sign-up' ? 'active' : ''} onClick={() => { setMode('sign-up'); setNotice(null); setError(null); setConfirmationPending(false) }}>{t('حساب جديد', 'Sign Up')}</button>
+                <button type="button" role="tab" aria-selected={mode === 'sign-in'} className={mode === 'sign-in' ? 'active' : ''} onClick={() => { setMode('sign-in'); setNotice(null); setError(null); setConfirmationPending(false) }}>{t('تسجيل الدخول', 'Sign In')}</button>
+                <button type="button" role="tab" aria-selected={mode === 'sign-up'} className={mode === 'sign-up' ? 'active' : ''} onClick={() => { setMode('sign-up'); setNotice(null); setError(null); setConfirmationPending(false) }}>{t('حساب جديد', 'Sign Up')}</button>
               </div>}
               {forgotPassword ? <form className="form-stack" onSubmit={handlePasswordReset}>
                 <label>{t('البريد الإلكتروني', 'Email Address')}<input name="email" type="email" autoComplete="email" placeholder="name@example.com" required /></label>

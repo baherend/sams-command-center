@@ -26,7 +26,7 @@ async function registerAndCreateProfile(
   applicantType: 'egyptian' | 'foreign',
 ) {
   await page.goto('/#login')
-  await page.getByRole('tablist').getByRole('button', { name: 'حساب جديد' }).click()
+  await page.getByRole('tablist').getByRole('tab', { name: 'حساب جديد' }).click()
   await page.locator('input[name="email"]').fill(email)
   await page.locator('input[name="password"]').fill(password)
   await page.locator('.form-card form button.primary-button').click()
@@ -35,7 +35,7 @@ async function registerAndCreateProfile(
   // Confirm only inside the isolated local Auth instance so this test can continue to profile creation.
   await confirmLocalSignup(email)
 
-  await page.getByRole('tablist').getByRole('button', { name: 'تسجيل الدخول' }).click()
+  await page.getByRole('tablist').getByRole('tab', { name: 'تسجيل الدخول' }).click()
   await page.locator('input[name="email"]').fill(email)
   await page.locator('input[name="password"]').fill(password)
   await page.locator('.form-card form button.primary-button').click()

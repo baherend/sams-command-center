@@ -170,7 +170,8 @@ export default function PublicHome() {
                 </button>
               ))}
             </div>
-            <ul className="degree-checklist" role="tabpanel">
+            <div role="tabpanel" aria-label={t('الخدمات المطلوبة', 'Required services')}>
+            <ul className="degree-checklist">
               {requirementsFor(degreeId).map((row) => (
                 <li key={row.requirement_code}>
                   <span className="check-mark" aria-hidden="true" />
@@ -186,6 +187,7 @@ export default function PublicHome() {
                 </li>
               ))}
             </ul>
+            </div>
           </div>
         )}
       </section>
