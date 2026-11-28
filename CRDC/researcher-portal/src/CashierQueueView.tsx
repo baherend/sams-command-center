@@ -16,7 +16,6 @@ type CashierPayment = {
   receipt_storage_path: string
   submitted_by_researcher_at: string
   has_more: boolean
-  file_url?: string | null
 }
 type CashierContact = { request_id: number; work_type: WorkType; work_title: string; full_name: string; email: string; applicant_type: 'egyptian' | 'foreign' }
 type CashierItem = { item_id: number; payment_id: number; request_id: number; fee_id: number; service_id: number; currency: string; amount_due: number | string; status_id: number }
