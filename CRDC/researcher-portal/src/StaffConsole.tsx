@@ -5,6 +5,7 @@ const AnalyticsDashboard = lazy(() => import('./AnalyticsDashboard'))
 import { useI18n, pickName, type Lang } from './i18n'
 import AdminSearchSidebar from './AdminSearchSidebar'
 import CashierQueueView from './CashierQueueView'
+import ConsultationQueueView from './ConsultationQueueView'
 
 type StaffRole = 'admin' | 'reviewer' | 'publication_reviewer' | 'language_reviewer' | 'statistician' | 'digital_transformation_officer' | 'plagiarism_officer' | 'cashier' | 'viewer'
 type StaffProfile = { staff_id: string; full_name: string; full_name_en?: string | null; role: StaffRole; is_active: boolean }
@@ -65,7 +66,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
   const { t, lang, dir, isEn } = useI18n()
   const [rows, setRows] = useState<SummaryRow[]>([])
   const [loadingOverview, setLoadingOverview] = useState(staff.role === 'admin' || staff.role === 'viewer')
-  const [view, setView] = useState<'overview' | 'analytics' | 'requests' | 'assigned' | 'cashier'>(staff.role === 'cashier' ? 'cashier' : staff.role === 'viewer' ? 'analytics' : 'overview')
+  const [view, setView] = useState<'overview' | 'analytics' | 'requests' | 'assigned' | 'cashier' | 'consulting'>(staff.role === 'cashier' ? 'cashier' : staff.role === 'viewer' ? 'analytics' : 'overview')
   const [requests, setRequests] = useState<QueueRequest[]>([])
   const [requesters, setRequesters] = useState<Map<string, Requester>>(new Map())
   const [items, setItems] = useState<RequestItem[]>([])
@@ -442,6 +443,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
         {isAdmin && analyticsButton}
         {(isAdmin || isCashier) && <button className={view === 'cashier' ? 'active' : ''} aria-current={view === 'cashier' ? 'page' : undefined} onClick={() => { setView('cashier'); setError(null); setNotice(null) }}>{isEn ? 'Review Payment Receipts' : 'مراجعة إيصالات السداد'}</button>}
         {isAdmin && <button className={view === 'requests' ? 'active' : ''} aria-current={view === 'requests' ? 'page' : undefined} onClick={() => { setView('requests'); setError(null); setNotice(null) }}>{isEn ? 'Requests & Assignments' : 'إدارة الطلبات والتعيينات'}</button>}
+        {isAdmin && <button className={view === 'consulting' ? 'active' : ''} aria-current={view === 'consulting' ? 'page' : undefined} onClick={() => { setView('consulting'); setError(null); setNotice(null) }}>{isEn ? 'Consultation Requests' : 'طلبات الاستشارات'}</button>}
         {canOperate && <button className={view === 'assigned' ? 'active' : ''} aria-current={view === 'assigned' ? 'page' : undefined} onClick={() => { setView('assigned'); setError(null); setNotice(null) }}>{isAdmin ? (isEn ? 'All Requests & Items' : 'كل الطلبات والبنود') : (isEn ? 'My Assigned Requests' : 'الطلبات المسندة إليّ')}</button>}
       </nav>
 
@@ -467,6 +469,8 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
               </>
             )}
           </>
+        ) : view === 'consulting' && isAdmin ? (
+          <ConsultationQueueView />
         ) : view === 'cashier' ? (
           <CashierQueueView isAdmin={isAdmin} isCashier={isCashier} statusById={statusById} onStatusesLoaded={setStatuses} onServicesLoaded={setServices} />
         ) : view === 'requests' ? (

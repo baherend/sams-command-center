@@ -54,3 +54,10 @@ test('friendlyError maps revised research file errors', () => {
   expect(friendlyError({ code: '23505', message: 'This file is already recorded for the request' })).toBe('هذا الملف مسجّل لهذا الطلب من قبل.')
   expect(friendlyError({ code: '54000', message: 'Too many revised versions for this request' })).toBe('وصل الطلب إلى الحد الأقصى من النسخ المعدّلة. تواصل مع المركز.')
 })
+
+test('friendlyError maps consultation request errors', () => {
+  expect(friendlyError({ code: '22023', message: 'Invalid contact email' })).toBe('اكتب بريدًا إلكترونيًا صحيحًا.')
+  expect(friendlyError({ code: '54000', message: 'Too many consultation requests from this email' }))
+    .toBe('وصلنا أكثر من طلب من هذا البريد اليوم. سيتواصل معك المركز، أو راسله مباشرة.')
+  expect(friendlyError({ code: '22023', message: 'Consent is required to contact you' })).toBe('وافق على التواصل معك بخصوص الطلب حتى نتمكن من الرد.')
+})

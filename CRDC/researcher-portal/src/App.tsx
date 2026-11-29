@@ -350,6 +350,7 @@ export default function App() {
             <a href="#steps">{t('الخطوات', 'Steps')}</a>
             <a href="#murshid">{t('مُرشِد', 'Murshid')}</a>
             <a href="#journals">{t('المجلات', 'Journals')}</a>
+            <a href="#consulting">{t('الاستشارات', 'Consulting')}</a>
             <a href="#contact">{t('تواصل', 'Contact')}</a>
           </nav>
         )}

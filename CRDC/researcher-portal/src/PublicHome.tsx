@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
 import { useI18n, pickName } from './i18n'
 import { OPTION_LABELS } from './ResearcherPortal'
+import ConsultingSection from './ConsultingSection'
 
 // Everything on this page comes from crdc_public.get_catalog(): the only data a
 // signed-out visitor can read. No fee or requirement is typed by hand here.
@@ -317,6 +318,8 @@ export default function PublicHome() {
           </div>
         )}
       </section>
+
+      <ConsultingSection />
 
       <section className="public-contact" id="contact" aria-labelledby="contact-title">
         <h2 id="contact-title">{t('تواصل مع المركز', 'Contact the center')}</h2>
