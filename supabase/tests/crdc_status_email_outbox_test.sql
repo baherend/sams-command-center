@@ -1,5 +1,5 @@
 BEGIN;
-select plan(35);
+select plan(36);
 
 -- Synthetic researcher, request and item.
 INSERT INTO auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -119,6 +119,15 @@ RESET ROLE;
 SELECT ok((SELECT sent_at IS NULL AND skipped_at IS NOT NULL FROM crdc.notification_outbox), 'and the row stays skipped');
 SET LOCAL ROLE service_role;
 SELECT throws_ok($$SELECT crdc.finish_status_email(-1)$$, 'P0002', NULL, 'an unknown row still raises');
+RESET ROLE;
+
+-- Backlog larger than the skip batch (500): the 501st stale row must still never be claimed
+DELETE FROM crdc.notification_outbox;
+INSERT INTO crdc.request_status_history(item_id,status_id,changed_at,note)
+SELECT current_setting('test.r9.item')::bigint, st.status_id, now() - interval '49 hours', 'R9 bulk ' || g
+FROM crdc.request_statuses st, generate_series(1,501) g WHERE st.code='DELIVERED';
+SET LOCAL ROLE service_role;
+SELECT is((SELECT count(*) FROM crdc.claim_status_emails(10))::int, 0, 'a stale row beyond the 500 skip batch is never claimed');
 RESET ROLE;
 
 -- A queueing failure never blocks the status change
