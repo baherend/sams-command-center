@@ -1,5 +1,5 @@
 BEGIN;
-select plan(18);
+select plan(19);
 
 -- Synthetic researcher with one publication (PUB) item and its submission record.
 INSERT INTO auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -78,6 +78,15 @@ SELECT is((SELECT count(*)::int FROM crdc.notification_outbox WHERE event='PUB_R
 SELECT throws_ok(
   $$INSERT INTO crdc.notification_outbox(item_id,request_id,event) SELECT item_id,request_id,'REVISIONS' FROM crdc.request_items WHERE item_id=current_setting('test.r7.item')::bigint$$,
   '23514', NULL, 'an outbox row needs exactly one source');
+
+-- A decision email older than 48 hours is never claimed
+DELETE FROM crdc.notification_outbox;
+UPDATE crdc.publication_submissions SET decision='revisions', accepted_at=NULL WHERE item_id=current_setting('test.r7.item')::bigint;
+UPDATE crdc.publication_submissions SET decision='accepted', accepted_at=current_date WHERE item_id=current_setting('test.r7.item')::bigint;
+UPDATE crdc.notification_outbox SET created_at = now() - interval '49 hours';
+SET LOCAL ROLE service_role;
+SELECT is((SELECT count(*)::int FROM crdc.claim_status_emails(10)), 0, 'a decision email older than 48 hours is not claimed');
+RESET ROLE;
 
 -- A queueing failure never blocks the editorial decision
 DELETE FROM crdc.notification_outbox;
