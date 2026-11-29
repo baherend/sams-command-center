@@ -12,6 +12,112 @@ type Kpis = {
 type ServiceRow = { service_code: string; service_name_ar: string; service_name_en?: string | null; item_count: number; revenue_egp: number; revenue_usd: number }
 type StatusRow = { status_code: string; status_name_ar: string; status_name_en?: string | null; item_count: number }
 type TrendRow = { month: string; request_count: number; revenue_egp: number; revenue_usd: number }
+type StageRow = {
+  status_code: string; status_name_ar: string; status_name_en?: string | null
+  finished_count: number; median_days: number | null; avg_days: number | null
+  waiting_count: number; waiting_median_days: number | null
+  // Payment order only: the stint split at the receipt submission.
+  split_count?: number | null; researcher_median_days?: number | null; treasury_median_days?: number | null
+}
+// Below this many finished items a median says little, so it is flagged rather than highlighted.
+const MIN_STAGE_SAMPLE = 5
+const normalizeStages = (raw: unknown): StageRow[] => list<StageRow>(raw).map((r) => ({
+  ...r,
+  finished_count: n(r.finished_count), waiting_count: n(r.waiting_count),
+  median_days: r.median_days == null ? null : n(r.median_days),
+  avg_days: r.avg_days == null ? null : n(r.avg_days),
+  waiting_median_days: r.waiting_median_days == null ? null : n(r.waiting_median_days),
+  split_count: r.split_count == null ? null : n(r.split_count),
+  researcher_median_days: r.researcher_median_days == null ? null : n(r.researcher_median_days),
+  treasury_median_days: r.treasury_median_days == null ? null : n(r.treasury_median_days),
+}))
+
+// Stages where the researcher, not the center, has to act.
+const RESEARCHER_STAGES = new Set(['REVISIONS'])
+
+type Segment = { key: string; label: string; days: number; who: 'researcher' | 'center' }
+
+// One bar of typical time per stage: amber while the researcher must act, teal while the center works.
+// Each stage uses its own median over the items that passed through it, so the total is indicative
+// rather than the median of whole requests; stages with a small sample are left out of the bar.
+function StageBar({ rows }: { rows: StageRow[] }) {
+  const { lang, isEn } = useI18n()
+  const name = (row: StageRow) => pickName({ name_ar: row.status_name_ar, name_en: row.status_name_en }, lang)
+  const segments: Segment[] = []
+  for (const row of rows) {
+    if (row.median_days == null || row.finished_count < MIN_STAGE_SAMPLE || row.median_days <= 0) continue
+    if (row.status_code === 'PAYMENT_ORDER' && row.researcher_median_days != null && row.treasury_median_days != null) {
+      segments.push({ key: 'PO-researcher', label: isEn ? `${name(row)}: researcher paying` : `${name(row)}: حتى يدفع الباحث`, days: row.researcher_median_days, who: 'researcher' })
+      segments.push({ key: 'PO-treasury', label: isEn ? `${name(row)}: treasury review` : `${name(row)}: مراجعة الخزينة`, days: row.treasury_median_days, who: 'center' })
+      continue
+    }
+    segments.push({ key: row.status_code, label: name(row), days: row.median_days, who: RESEARCHER_STAGES.has(row.status_code) ? 'researcher' : 'center' })
+  }
+  const total = segments.reduce((sum, segment) => sum + segment.days, 0)
+  if (segments.length === 0 || total <= 0) return null
+  const researcherShare = Math.round(100 * segments.filter((s) => s.who === 'researcher').reduce((sum, s) => sum + s.days, 0) / total)
+  const days = (value: number) => `${num.format(value)} ${isEn ? 'd' : 'يوم'}`
+  const summary = isEn
+    ? `About ${num.format(Math.round(total))} days in total; ${researcherShare}% of it waiting on the researcher.`
+    : `حوالي ${num.format(Math.round(total))} يوم إجمالًا، منها ${num.format(researcherShare)}٪ في انتظار الباحث.`
+  return <div className="stage-bar-block" data-testid="stage-bar">
+    <p className="stage-bar-summary">{summary}</p>
+    <div className="stage-bar" role="img" aria-label={summary}>
+      {segments.map((segment, index) => <span key={segment.key}
+        className={`stage-bar-segment is-${segment.who}${segment.who === 'center' && index % 2 ? ' is-alt' : ''}`}
+        style={{ flexGrow: segment.days }} title={`${segment.label}: ${days(segment.days)}`} />)}
+    </div>
+    <ul className="stage-bar-legend">{segments.map((segment, index) => <li key={segment.key}>
+      <span aria-hidden="true" className={`stage-bar-swatch is-${segment.who}${segment.who === 'center' && index % 2 ? ' is-alt' : ''}`} />
+      <span>{segment.label}</span><span className="stage-bar-days">{days(segment.days)}</span>
+    </li>)}</ul>
+    <p className="stage-bar-note">{isEn
+      ? 'Amber: waiting on the researcher. Teal: with the center. Each stage shows its own median, so the total is approximate.'
+      : 'الأصفر: في انتظار الباحث. الأخضر: لدى المركز. كل مرحلة بوسيطها هي، فالإجمالي تقريبي.'}</p>
+  </div>
+}
+
+function StageDurations({ rows }: { rows: StageRow[] }) {
+  const { lang, isEn } = useI18n()
+  const name = (row: StageRow) => pickName({ name_ar: row.status_name_ar, name_en: row.status_name_en }, lang)
+  const days = (value: number | null) => value == null ? '—' : `${num.format(value)} ${isEn ? 'd' : 'يوم'}`
+  const reliable = rows.filter((row) => row.median_days != null && row.finished_count >= MIN_STAGE_SAMPLE)
+  const slowest = reliable.reduce<StageRow | null>((top, row) => (top === null || (row.median_days ?? 0) > (top.median_days ?? 0) ? row : top), null)
+  // Payment order mixes the researcher paying and the treasury reviewing; say which part is long.
+  const split = (row: StageRow) => row.researcher_median_days == null || row.treasury_median_days == null ? null
+    : isEn ? `researcher ${days(row.researcher_median_days)} · treasury ${days(row.treasury_median_days)}`
+      : `الباحث ${days(row.researcher_median_days)} · الخزينة ${days(row.treasury_median_days)}`
+  const mostWaiting = rows.reduce<StageRow | null>((top, row) => (row.waiting_count > 0 && (top === null || row.waiting_count > top.waiting_count) ? row : top), null)
+  return <>
+    <p className="card-description">{isEn
+      ? 'Median: half of the items left the stage faster than this. Items still in a stage are shown separately with how long they have waited so far, and always include older requests, whatever period is selected.'
+      : 'الوسيط: نصف البنود خرجت من المرحلة في مدة أقل من هذا الرقم. البنود التي ما زالت في المرحلة تظهر منفصلة مع مدة انتظارها حتى الآن، وتشمل الطلبات القديمة دائمًا مهما كانت الفترة المختارة.'}</p>
+    <StageBar rows={rows} />
+    {(slowest || mostWaiting) && <ul className="stage-highlights">
+      {slowest && <li>{isEn ? 'Slowest stage: ' : 'أطول مرحلة: '}<strong>{name(slowest)}</strong>{isEn ? ', median ' : '، بوسيط '}<strong>{days(slowest.median_days)}</strong>{split(slowest) && <> ({split(slowest)})</>}</li>}
+      {mostWaiting && <li>{isEn ? 'Most items waiting now: ' : 'أكثر مرحلة فيها بنود منتظرة الآن: '}<strong>{name(mostWaiting)}</strong>{isEn ? ` (${num.format(mostWaiting.waiting_count)} items)` : ` (${num.format(mostWaiting.waiting_count)} بند)`}</li>}
+    </ul>}
+    <div className="analytics-table-wrap">
+      <table className="analytics-table stage-table">
+        <thead><tr>
+          <th scope="col">{isEn ? 'Stage' : 'المرحلة'}</th>
+          <th scope="col">{isEn ? 'Items that left it' : 'بنود خرجت منها'}</th>
+          <th scope="col">{isEn ? 'Median time' : 'الوسيط'}</th>
+          <th scope="col">{isEn ? 'Waiting now' : 'منتظرة الآن'}</th>
+          <th scope="col">{isEn ? 'Waited so far (median)' : 'انتظرت حتى الآن (الوسيط)'}</th>
+        </tr></thead>
+        <tbody>{rows.map((row) => <tr key={row.status_code} className={row === slowest ? 'is-slowest' : undefined}>
+          <th scope="row">{name(row)}</th>
+          <td dir="ltr">{num.format(row.finished_count)}</td>
+          <td>{days(row.median_days)}{row.median_days != null && row.finished_count < MIN_STAGE_SAMPLE && <small className="stage-small-sample">{isEn ? ' (small sample)' : ' (عينة صغيرة)'}</small>}{split(row) && <small className="stage-split">{split(row)}</small>}</td>
+          <td dir="ltr">{num.format(row.waiting_count)}</td>
+          <td>{days(row.waiting_median_days)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </>
+}
+
 type Dashboard = {
   kpis: Kpis; by_service: ServiceRow[]; by_status: StatusRow[]; monthly_trend: TrendRow[]
   applicant_mix: { egyptian_requests: number; foreign_requests: number }
@@ -171,6 +277,7 @@ export default function AnalyticsDashboard() {
   currentLocale = isEn ? 'en-US' : 'ar-EG'
   const [days, setDays] = useState<Days>(null)
   const [data, setData] = useState<Dashboard | null>(null)
+  const [stages, setStages] = useState<StageRow[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<LocalizedText | null>(null)
   const [reload, setReload] = useState(0)
@@ -182,10 +289,17 @@ export default function AnalyticsDashboard() {
     void (async () => {
       try {
         if (!supabase) throw new UiError('الخدمة غير متاحة حاليًا. يُرجى المحاولة بعد قليل.', 'Service is currently unavailable. Please try again shortly.')
-        const { data: raw, error: rpcError } = await supabase.schema('crdc').rpc('get_analytics_dashboard', { p_days: days })
-        if (rpcError) throw rpcError
-        const parsed = normalize(raw)
-        if (alive) setData(parsed)
+        const [dashboard, stageResult] = await Promise.all([
+          supabase.schema('crdc').rpc('get_analytics_dashboard', { p_days: days }),
+          supabase.schema('crdc').rpc('get_stage_durations', { p_days: days }),
+        ])
+        if (dashboard.error) throw dashboard.error
+        const parsed = normalize(dashboard.data)
+        if (alive) {
+          setData(parsed)
+          // Stage times are an extra panel: if they fail, the rest of the dashboard still shows.
+          setStages(stageResult.error ? null : normalizeStages(stageResult.data))
+        }
       } catch (loadError) {
         if (alive) { setData(null); setError(friendlyErrorText(loadError)) }
       } finally {
@@ -246,6 +360,11 @@ export default function AnalyticsDashboard() {
               <div className="staff-section-heading"><div><span className="eyebrow">{isEn ? 'Workflow Stages' : 'مراحل العمل'}</span><h2 id="an-status">{isEn ? 'Items by Status' : 'البنود حسب الحالة'}</h2></div></div>
               <BarList label={isEn ? 'Items count per status' : 'عدد البنود لكل حالة'} rows={data.by_status.map((s) => ({ key: s.status_code, name: pickName({ name_ar: s.status_name_ar, name_en: s.status_name_en }, lang), value: s.item_count }))} />
             </section>
+
+            {stages && <section className="portal-card wide" aria-labelledby="an-stages" data-testid="stage-durations">
+              <div className="staff-section-heading"><div><span className="eyebrow">{isEn ? 'Where requests wait' : 'أين تنتظر الطلبات'}</span><h2 id="an-stages">{isEn ? 'Time Spent in Each Stage' : 'المدة في كل مرحلة'}</h2></div></div>
+              <StageDurations rows={stages} />
+            </section>}
 
             <section className="portal-card" aria-labelledby="an-mix">
               <div className="staff-section-heading"><div><span className="eyebrow">{isEn ? 'Applicant Category' : 'فئة الباحث'}</span><h2 id="an-mix">{isEn ? 'Egyptian vs. International' : 'مصريون ووافدون'}</h2></div></div>

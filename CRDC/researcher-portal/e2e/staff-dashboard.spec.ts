@@ -84,6 +84,13 @@ async function expectAnalyticsDashboard(page: Page, firstPayload: unknown) {
 
   await expectNoResearcherPii(page, firstPayload)
 
+  // Time in each stage: one header row plus every non-terminal status.
+  const stagePanel = body.getByTestId('stage-durations')
+  await expect(stagePanel.getByRole('heading', { name: 'المدة في كل مرحلة' })).toBeVisible()
+  await expect(stagePanel.getByRole('row')).toHaveCount(7)
+  // The synthetic history is large enough for the stage bar (needs 5+ finished items per stage).
+  await expect(stagePanel.getByTestId('stage-bar').getByRole('img')).toHaveAttribute('aria-label', /في انتظار الباحث/)
+
   const group = page.getByRole('group', { name: 'الفترة الزمنية' })
   for (const label of rangeLabels) await expect(group.getByRole('button', { name: label, exact: true })).toBeVisible()
   await expect(group.getByRole('button', { name: 'الكل', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -204,7 +211,7 @@ test('admin paginates synthetic requests and assignments persist across pages', 
   const requestRow = page.getByTestId('admin-request-row').first()
   await expect(requestRow).toBeVisible()
   const requestId = await requestRow.getAttribute('data-request-id')
-  await requestRow.getByLabel('تعيين المراجع أو الإحصائي').first().selectOption({ label: 'مراجع اختبار · مراجع' })
+  await requestRow.getByLabel('تعيين المراجع أو الإحصائي').first().selectOption({ label: 'مراجع اختبار · مراجع · بدون بنود قيد العمل' })
   await expect(page.getByRole('status')).toContainText('تم تعيين')
   await expect(requestRow.locator('.assigned-staff-names')).toContainText('مراجع اختبار')
 
