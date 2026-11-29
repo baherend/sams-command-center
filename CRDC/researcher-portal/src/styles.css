@@ -880,14 +880,9 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 /* === item status highlight === */
 .operational-item .request-card-status{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent);border:1px solid color-mix(in srgb,var(--green) 35%,transparent)}
 .operational-item .request-card-status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 auto}
-[data-theme="dark"] .operational-item .request-card-statu/* Analytics: time spent in each workflow stage. */
-.stage-highlights{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:6px;font-size:12px;color:#3d4a53}
-.stage-highlights strong{color:var(--green,#063454)}
-.stage-table tr.is-slowest th,.stage-table tr.is-slowest td{background:#fff4e0}
-.stage-small-sample{color:var(--muted);font-size:10px}
-[data-theme="dark"] .stage-highlights{color:#c4ced5}
-[data-theme="dark"] .stage-table tr.is-slowest th,[data-theme="dark"] .stage-table tr.is-slowest td{background:#3a2a10}
-.stage-split{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+[data-theme="dark"] .operational-item .request-card-status{background:color-mix(in srgb,var(--green) 20%,#10181e) !important;border-color:color-mix(in srgb,var(--green) 50%,transparent) !important;color:var(--green) !important}
+
+.request-number{font-size:.7em;font-weight:600;color:var(--muted);white-space:nowrap}
 
 /* ---------------------------------------------------------------------
    Request progress (researcher "My Requests" cards and request detail).
@@ -937,7 +932,13 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 [data-theme="dark"] .revised-file-list li{color:#b5c0c8;border-color:#1e2a34}
 [data-theme="dark"] .revised-file-form label{color:#e6ebef}
 .revised-badge{display:inline-block;margin-top:6px;font-size:10px;font-weight:700;color:#7a4a00;background:#fff4e0;border:1px solid #f0c27a;border-radius:99px;padding:4px 10px}
-[data-theme="dark"] .revised-badge{color:#ffd08a;background:#3a2a10;border-color:#8a5d1c}s{background:color-mix(in srgb,var(--green) 20%,#10181e) !important;border-color:color-mix(in srgb,var(--green) 50%,transparent) !important;color:var(--green) !important}
+[data-theme="dark"] .revised-badge{color:#ffd08a;background:#3a2a10;border-color:#8a5d1c}
 
-.request-number{font-size:.7em;font-weight:600;color:var(--muted);white-space:nowrap}
-
+/* Analytics: time spent in each workflow stage. */
+.stage-highlights{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:6px;font-size:12px;color:#3d4a53}
+.stage-highlights strong{color:var(--green,#063454)}
+.stage-table tr.is-slowest th,.stage-table tr.is-slowest td{background:#fff4e0}
+.stage-small-sample{color:var(--muted);font-size:10px}
+[data-theme="dark"] .stage-highlights{color:#c4ced5}
+[data-theme="dark"] .stage-table tr.is-slowest th,[data-theme="dark"] .stage-table tr.is-slowest td{background:#3a2a10}
+.stage-split{display:block;color:var(--muted);font-size:10px;margin-top:2px}
