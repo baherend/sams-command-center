@@ -884,11 +884,3 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 
 .request-number{font-size:.7em;font-weight:600;color:var(--muted);white-space:nowrap}
 
-/* Analytics: time spent in each workflow stage. */
-.stage-highlights{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:6px;font-size:12px;color:#3d4a53}
-.stage-highlights strong{color:var(--green,#063454)}
-.stage-table tr.is-slowest th,.stage-table tr.is-slowest td{background:#fff4e0}
-.stage-small-sample{color:var(--muted);font-size:10px}
-[data-theme="dark"] .stage-highlights{color:#c4ced5}
-[data-theme="dark"] .stage-table tr.is-slowest th,[data-theme="dark"] .stage-table tr.is-slowest td{background:#3a2a10}
-.stage-split{display:block;color:var(--muted);font-size:10px;margin-top:2px}

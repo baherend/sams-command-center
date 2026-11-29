@@ -17,7 +17,7 @@
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by the Edge runtime.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { renderStatusEmail, type StatusEvent } from './templates.ts'
+import { isStatusEvent, renderStatusEmail, type StatusEvent } from './templates.ts'
 
 const BATCH = 20
 const RESEND_URL = Deno.env.get('RESEND_API_URL') ?? 'https://api.resend.com/emails' // overridable for local tests
@@ -66,6 +66,12 @@ Deno.serve(async (req) => {
 
   let sent = 0, failed = 0
   for (const row of (data ?? []) as Claimed[]) {
+    // An event this version of the function has no template for must not stop the batch.
+    if (!isStatusEvent(row.event)) {
+      await db.rpc('finish_status_email', { p_outbox_id: row.outbox_id, p_error: `no template for event ${String(row.event).slice(0, 40)}` })
+      failed++
+      continue
+    }
     const email = renderStatusEmail({
       event: row.event, requestId: row.request_id, serviceAr: row.service_ar, serviceEn: row.service_en,
       portalUrl, centerEmail,
