@@ -71,7 +71,7 @@ begin
   with picked as (
     select o.outbox_id from crdc.notification_outbox o
 where o.sent_at is null and o.skipped_at is null and o.attempts < 5
-  and o.created_at >= now() - interval '48 hours'
+   and o.created_at >= now() - interval '48 hours'
     and (o.claimed_at is null or o.claimed_at < now() - interval '10 minutes')
     order by o.outbox_id
     limit p_limit
