@@ -5,6 +5,7 @@ import { friendlyErrorText, UiError, useSingleFlight, type LocalizedText } from 
 import { useI18n, pickName, type Lang } from './i18n'
 import ResearcherGuideHome from './ResearcherGuideHome'
 import ResearcherProfileView from './ResearcherProfileView'
+import { ACTION_TEXT, itemProgress, relativeDays, summarizeRequest, type ItemProgress, type ItemSnapshot, type ReceiptStatus, type RequestSummary } from './requestProgress'
 
 type ApplicantType = 'egyptian' | 'foreign'
 type WorkType = 'thesis' | 'paper'
@@ -59,6 +60,21 @@ type ItemRow = {
   created_at: string
 }
 type HistoryRow = { history_id: number; item_id: number | string; status_id: number; changed_at: string; note: string | null }
+type ListData = {
+  items: { item_id: number | string; request_id: number | string; status_id: number; payment_id: number | string | null }[]
+  payments: { payment_id: number | string; receipt_status: ReceiptStatus; payment_order_no: string | null }[]
+  history: { item_id: number | string; status_id: number; changed_at: string; note: string | null }[]
+  decisions: { item_id: number | string; decision: PublicationRow['decision'] }[]
+  versions: { request_id: number | string; uploaded_at: string }[]
+}
+type FileVersionRow = { version_id: number; version_no: number; uploaded_at: string }
+const EMPTY_LIST: ListData = { items: [], payments: [], history: [], decisions: [], versions: [] }
+const RESEARCH_FILE_TYPES: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+}
+const latestUpload = (rows: { uploaded_at: string }[]) => rows.reduce<string | null>((latest, row) => (latest === null || row.uploaded_at > latest ? row.uploaded_at : latest), null)
 type PublicationRow = {
   submission_id: number
   item_id: number | string
@@ -102,6 +118,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
   const [requirements, setRequirements] = useState<DegreeRequirement[]>([])
   const [requests, setRequests] = useState<RequestRow[]>([])
   const [requestStatusIds, setRequestStatusIds] = useState<Map<string, number[]>>(new Map())
+  const [listData, setListData] = useState<ListData>(EMPTY_LIST)
   const [statuses, setStatuses] = useState<StatusRow[]>([])
   const [detail, setDetail] = useState<{
     request: RequestRow
@@ -114,6 +131,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
     journals: { journal_id: number; name_ar: string; name_en?: string | null }[]
     issues: { issue_id: number; issue_year: number; issue_month: number }[]
     payments: PaymentRow[]
+    versions: FileVersionRow[]
   } | null>(null)
   const [workType, setWorkType] = useState<WorkType>('thesis')
   const [selectedFeeIds, setSelectedFeeIds] = useState<number[]>([])
@@ -172,15 +190,33 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
     const requestIds = (data ?? []).map((request) => request.request_id)
     if (requestIds.length) {
       const { data: itemRows, error: itemError } = await supabase.schema('crdc').from('request_items')
-        .select('request_id, status_id').in('request_id', requestIds)
+        .select('item_id, request_id, status_id, payment_id').in('request_id', requestIds)
       if (itemError) throw itemError
+      const items = (itemRows ?? []) as ListData['items']
       const grouped = new Map<string, number[]>()
-      for (const item of itemRows ?? []) {
+      for (const item of items) {
         const key = String(item.request_id)
         grouped.set(key, [...(grouped.get(key) ?? []), item.status_id])
       }
       setRequestStatusIds(grouped)
-    } else setRequestStatusIds(new Map())
+      // Progress and "who acts next" for each card. RLS limits every query to this researcher's rows.
+      const itemIds = items.map((item) => String(item.item_id))
+      const paymentIds = [...new Set(items.flatMap((item) => item.payment_id ? [String(item.payment_id)] : []))]
+      const [paymentsResult, historyResult, decisionsResult, versionsResult] = await Promise.all([
+        paymentIds.length ? supabase.schema('crdc').from('payments').select('payment_id, receipt_status, payment_order_no').in('payment_id', paymentIds) : Promise.resolve({ data: [], error: null }),
+        itemIds.length ? supabase.schema('crdc').from('request_status_history').select('item_id, status_id, changed_at, note').in('item_id', itemIds) : Promise.resolve({ data: [], error: null }),
+        itemIds.length ? supabase.schema('crdc').from('publication_submissions').select('item_id, decision').in('item_id', itemIds) : Promise.resolve({ data: [], error: null }),
+        supabase.schema('crdc').from('research_file_versions').select('request_id, uploaded_at').in('request_id', requestIds),
+      ])
+      for (const result of [paymentsResult, historyResult, decisionsResult, versionsResult]) if (result.error) throw result.error
+      setListData({
+        items,
+        payments: (paymentsResult.data ?? []) as ListData['payments'],
+        history: (historyResult.data ?? []) as ListData['history'],
+        decisions: (decisionsResult.data ?? []) as ListData['decisions'],
+        versions: (versionsResult.data ?? []) as ListData['versions'],
+      })
+    } else { setRequestStatusIds(new Map()); setListData(EMPTY_LIST) }
   }, [profile.researcher_id])
 
   useEffect(() => {
@@ -211,15 +247,16 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
       const feeIds = [...new Set(items.map((item) => item.fee_id))]
       const serviceIds = [...new Set(items.map((item) => item.service_id))]
       const paymentIds = [...new Set(items.flatMap((item) => item.payment_id ? [String(item.payment_id)] : []))]
-      const [feesResult, servicesResult, historyResult, publicationResult, paymentsResult, statusResult] = await Promise.all([
+      const [feesResult, servicesResult, historyResult, publicationResult, paymentsResult, statusResult, versionsResult] = await Promise.all([
         feeIds.length ? supabase.schema('crdc').from('fee_schedule').select('fee_id, service_id, option_code, applicant_type, currency, base_fee, included_pages, extra_page_fee, certificate_fee, requirement_code').in('fee_id', feeIds) : Promise.resolve({ data: [], error: null }),
         serviceIds.length ? supabase.schema('crdc').from('services').select('service_id, code, name_ar, name_en, is_active').in('service_id', serviceIds) : Promise.resolve({ data: [], error: null }),
         itemIds.length ? supabase.schema('crdc').from('request_status_history').select('history_id, item_id, status_id, changed_at, note').in('item_id', itemIds).order('changed_at') : Promise.resolve({ data: [], error: null }),
         itemIds.length ? supabase.schema('crdc').from('publication_submissions').select('submission_id, item_id, journal_id, issue_id, paper_language, decision, accepted_at').in('item_id', itemIds) : Promise.resolve({ data: [], error: null }),
         paymentIds.length ? supabase.schema('crdc').from('payments').select('payment_id, payment_order_no, receipt_no, amount, currency, channel, paid_at, receipt_status, receipt_storage_path, submitted_by_researcher_at, rejection_reason').in('payment_id', paymentIds) : Promise.resolve({ data: [], error: null }),
         supabase.schema('crdc').from('request_statuses').select('status_id, code, name_ar, name_en, sort_order').order('sort_order'),
+        supabase.schema('crdc').from('research_file_versions').select('version_id, version_no, uploaded_at').eq('request_id', requestId).order('version_no'),
       ])
-      for (const result of [feesResult, servicesResult, historyResult, publicationResult, paymentsResult, statusResult]) {
+      for (const result of [feesResult, servicesResult, historyResult, publicationResult, paymentsResult, statusResult, versionsResult]) {
         if (result.error) throw result.error
       }
       const publications = (publicationResult.data ?? []) as PublicationRow[]
@@ -242,6 +279,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
         journals: (journalsResult.data ?? []) as { journal_id: number; name_ar: string; name_en?: string | null }[],
         issues: (issuesResult.data ?? []) as { issue_id: number; issue_year: number; issue_month: number }[],
         payments: (paymentsResult.data ?? []) as PaymentRow[],
+        versions: (versionsResult.data ?? []) as FileVersionRow[],
       })
       setView('requests')
     } catch (loadError) {
@@ -286,7 +324,65 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
     setNotice(channel === 'bank' ? { ar: 'وصل إيصال السداد البنكي للمراجعة، وستظهر لك النتيجة بعد الاعتماد.', en: 'Bank receipt submitted for review; results will appear after verification.' } : { ar: 'وصل إيصال السداد إلى الخزينة، وستظهر لك النتيجة بعد المراجعة.', en: 'Receipt submitted to treasury; results will appear after review.' })
   }
 
+  // A revised file while revisions are requested: upload into the private bucket, then record it.
+  async function submitRevisedFile(formData: FormData) {
+    if (!supabase || !detail) return
+    const file = formData.get('revised_file')
+    if (!(file instanceof File) || file.size === 0) throw new UiError('اختر ملف النسخة المعدّلة أولًا.', 'Please select the revised file first.')
+    const extension = RESEARCH_FILE_TYPES[file.type]
+    if (!extension) throw new UiError('ارفع النسخة المعدّلة بصيغة PDF أو Word.', 'Upload the revised version as PDF or Word.')
+    if (file.size > 20 * 1024 * 1024) throw new UiError('الحد الأقصى لحجم الملف ٢٠ ميجابايت.', 'The file must be 20 MB or smaller.')
+    const { data: userData, error: userError } = await supabase.auth.getUser()
+    if (userError) throw userError
+    if (!userData.user) throw new UiError('سجّل الدخول أولًا ثم حاول مرة أخرى.', 'Please sign in first and try again.')
+    const requestId = String(detail.request.request_id)
+    const path = `${userData.user.id}/${requestId}/${crypto.randomUUID()}.${extension}`
+    const { error: uploadError } = await supabase.storage.from('research-files').upload(path, file, { contentType: file.type, upsert: false })
+    if (uploadError) throw uploadError
+    const { error: rpcError } = await supabase.schema('crdc').rpc('submit_revised_research_file', { p_request_id: Number(requestId), p_path: path })
+    if (rpcError) throw rpcError
+    await Promise.all([loadRequestDetail(requestId), loadRequests()])
+    setNotice({ ar: 'وصلت النسخة المعدّلة إلى المركز، وستتغير حالة الطلب بعد مراجعتها.', en: 'Your revised version reached the center; the status will change after it is reviewed.' })
+  }
+
   const statusById = useMemo(() => new Map(statuses.map((status) => [status.status_id, status])), [statuses])
+  const summaries = useMemo(() => {
+    const code = (statusId: number) => statusById.get(statusId)?.code
+    const payments = new Map(listData.payments.map((payment) => [String(payment.payment_id), payment]))
+    const decisions = new Map(listData.decisions.map((row) => [String(row.item_id), row.decision]))
+    const history = listData.history.map((event) => ({ ...event, status_code: code(event.status_id) }))
+    const byRequest = new Map<string, ItemSnapshot[]>()
+    for (const item of listData.items) {
+      const key = String(item.request_id)
+      byRequest.set(key, [...(byRequest.get(key) ?? []), {
+        item_id: item.item_id,
+        status_code: code(item.status_id),
+        payment: item.payment_id ? payments.get(String(item.payment_id)) ?? null : null,
+        decision: decisions.get(String(item.item_id)) ?? null,
+      }])
+    }
+    return new Map(requests.map((request) => [String(request.request_id), summarizeRequest(
+      byRequest.get(String(request.request_id)) ?? [], history,
+      latestUpload(listData.versions.filter((version) => String(version.request_id) === String(request.request_id))))]))
+  }, [listData, requests, statusById])
+  // Requests waiting on the researcher come first; otherwise newest first, as loaded.
+  const sortedRequests = useMemo(() => [...requests].sort((a, b) =>
+    Number(summaries.get(String(b.request_id))?.needsAction ?? false) - Number(summaries.get(String(a.request_id))?.needsAction ?? false)), [requests, summaries])
+  const actionCount = useMemo(() => [...summaries.values()].filter((summary) => summary.needsAction).length, [summaries])
+  const detailSummary = useMemo(() => {
+    if (!detail) return null
+    const code = (statusId: number) => detail.statuses.find((status) => status.status_id === statusId)?.code
+    return summarizeRequest(detail.items.map((item) => {
+      const payment = detail.payments.find((row) => String(row.payment_id) === String(item.payment_id))
+      return {
+        item_id: item.item_id,
+        status_code: code(item.status_id),
+        payment: payment ? { receipt_status: payment.receipt_status, payment_order_no: payment.payment_order_no } : null,
+        decision: detail.publications.find((row) => String(row.item_id) === String(item.item_id))?.decision ?? null,
+      }
+    }), detail.history.map((event) => ({ ...event, status_code: code(event.status_id) })), latestUpload(detail.versions))
+  }, [detail])
+  const detailInRevisions = Boolean(detail?.items.some((item) => detail.statuses.find((status) => status.status_id === item.status_id)?.code === 'REVISIONS'))
   const selectedFees = fees.filter((fee) => selectedFeeIds.includes(fee.fee_id))
   const pageCountRequired = selectedFees.some((fee) => fee.included_pages !== null)
 
@@ -387,7 +483,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
       </header>
 
       <nav className="researcher-nav" aria-label={t('التنقل في حساب الباحث', 'Researcher portal navigation')}>
-        {navItems.map((item) => <button key={item.id} className={view === item.id ? 'active' : ''} aria-current={view === item.id ? 'page' : undefined} onClick={() => chooseView(item.id)}>{item.label}</button>)}
+        {navItems.map((item) => <button key={item.id} className={view === item.id ? 'active' : ''} aria-current={view === item.id ? 'page' : undefined} onClick={() => chooseView(item.id)}>{item.label}{item.id === 'requests' && actionCount > 0 && <span className="nav-badge" aria-label={isEn ? `${actionCount} need your action` : `${formatCount(actionCount, lang)} بحاجة إلى إجراء منك`}>{formatCount(actionCount, lang)}</span>}</button>)}
       </nav>
 
       {notice && <p className="message success portal-message" role="status">{notice[lang]}</p>}
@@ -434,6 +530,8 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
               <article className="portal-card request-detail-card">
                 <div className="request-card-heading"><div><span className="eyebrow">{detail.request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><h2>{detail.request.work_title}</h2></div><span className="date-chip">{formatDate(detail.request.created_at, lang)}</span></div>
                 <p className="detail-pages">{t('عدد الصفحات:', 'Page count:')} {detail.request.page_count ?? '—'}</p>
+                {detailSummary && <RequestActionLine summary={detailSummary} />}
+                {(detailInRevisions || detail.versions.length > 0) && <RevisedFileSection versions={detail.versions} canSend={detailInRevisions} onSubmit={submitRevisedFile} onError={setError} />}
                 <div className="item-list">{detail.items.map((item) => {
                   const fee = detail.fees.find((row) => row.fee_id === item.fee_id)
                   const service = detail.services.find((row) => row.service_id === item.service_id)
@@ -443,6 +541,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
                   const issue = publication?.issue_id && detail.issues.find((row) => row.issue_id === publication.issue_id)
                   return <section className="request-item" key={item.item_id}>
                     <div className="request-item-heading"><div><span className="eyebrow">{service ? pickName(service, lang) : t('خدمة', 'Service')}</span><h3>{optionLabel(fee?.option_code ?? '', lang)}</h3></div><span className="status-pill">{statusName(detail.statuses.find((status) => status.status_id === item.status_id), lang)}</span></div>
+                    <ProgressSteps progress={itemProgress(detail.statuses.find((status) => status.status_id === item.status_id)?.code)} neutral={publication?.decision === 'rejected'} />
                     <div className="item-facts"><span>{t('المبلغ المسجل', 'Recorded Amount')}</span><strong><Money amount={item.amount_due} currency={item.currency} /></strong><span>{t('حالة السداد', 'Payment Status')}</span><strong>{payment ? (payment.paid_at ? ` · ${formatDate(payment.paid_at, lang)}` : t('إذن الدفع مسجل', 'Payment Order Issued')) : t('لم يُسجل دفع بعد', 'Not Paid Yet')}</strong>{payment?.payment_order_no && <><span>{t('رقم إذن الدفع', 'Payment Order No.')}</span><strong><Ltr>{payment.payment_order_no}</Ltr></strong></>}{payment?.receipt_no && <><span>{t('رقم الإيصال', 'Receipt No.')}</span><strong><Ltr>{payment.receipt_no}</Ltr></strong></>}</div>
                     {publication && <div className="publication-facts"><strong>{t('بيانات النشر', 'Publication Details')}</strong><span>{t('المجلة:', 'Journal:')} {journal ? pickName(journal, lang) : '—'}</span><span>{t('اللغة:', 'Language:')} {publication.paper_language === 'ar' ? t('العربية', 'Arabic') : t('الإنجليزية', 'English')}</span><span>{t('قرار النشر:', 'Decision:')} {decisionLabel(publication.decision, isEn)}</span>{issue && <span>{t('العدد:', 'Issue:')} {issue.issue_month}/{issue.issue_year}</span>}{publication.accepted_at && <span>{t('تاريخ القبول:', 'Accepted on:')} {formatDate(publication.accepted_at, lang)}</span>}</div>}
                     <div className="timeline"><h4>{t('سجل الحالة', 'Status History')}</h4>{detail.history.filter((event) => String(event.item_id) === String(item.item_id)).map((event) => <div className="timeline-row" key={event.history_id}><span className="timeline-dot" /><div><strong>{statusName(detail.statuses.find((status) => status.status_id === event.status_id), lang)}</strong>{event.note && <p>{event.note}</p>}<time>{formatDate(event.changed_at, lang)}</time></div></div>)}</div>
@@ -469,9 +568,14 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
                 })}
                 {!detail.items.length && <p className="empty-state">{t('لا توجد خدمات مرتبطة بهذا الطلب.', 'No service items linked to this request.')}</p>}
               </article>
-            </> : requests.length ? <div className="request-list">{requests.map((request) => <button className="request-card" key={request.request_id} onClick={() => void loadRequestDetail(String(request.request_id))}>
-<span className="request-type">{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><strong>{request.work_title}</strong><span className="request-card-meta">{formatDate(request.created_at, lang)} · {request.page_count ?? '—'} {t('صفحة', 'pages')}</span><span className="request-card-status">{overallStatus(request.request_id, statuses, statusById, requestStatusIds, lang)}</span><span className="request-arrow">{isEn ? '→' : '←'}</span>
-            </button>)}</div> : <div className="portal-card empty-requests"><span className="success-orbit"><span>↗</span></span><h2>{isEn ? 'No Requests Yet' : 'لا توجد طلبات بعد'}</h2><p>{t('عند تقديم طلب جديد، يمكنك متابعة تفاصيله وحالته من هنا.', 'Once you submit a new request, you can track its details and status here.')}</p><button className="primary-button" onClick={() => chooseView('catalog')}>{t('استعراض الخدمات ', 'Browse Services ')}<span>{isEn ? '→' : '←'}</span></button></div>}
+            </> : requests.length ? <div className="request-list">{sortedRequests.map((request) => {
+              const summary = summaries.get(String(request.request_id))
+              const tone = summary?.needsAction ? 'needs-action' : summary?.action === 'done' ? (summary.rejectedPublication ? 'done-neutral' : 'done') : 'progress'
+              return <button className={`request-card request-card-${tone}`} key={request.request_id} onClick={() => void loadRequestDetail(String(request.request_id))}>
+<span className="request-type">{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><strong>{request.work_title}</strong><span className="request-card-meta">{formatDate(request.created_at, lang)} · {request.page_count ?? '—'} {t('صفحة', 'pages')}{summary?.lastUpdate && <> · {t('آخر تحديث', 'Updated')} {relativeDays(summary.lastUpdate, lang)}</>}</span><span className="request-card-status">{tone === 'done' && <span aria-hidden="true">✓ </span>}{overallStatus(request.request_id, statuses, statusById, requestStatusIds, lang)}</span><span className="request-arrow">{isEn ? '→' : '←'}</span>
+              {summary && <span className="request-progress-block"><ProgressSteps progress={summary.progress} neutral={summary.rejectedPublication} />{summary.itemCount > 1 && <small className="delivered-count">{isEn ? `${summary.deliveredCount} of ${summary.itemCount} services delivered` : `سُلِّمت ${formatCount(summary.deliveredCount, lang)} من ${formatCount(summary.itemCount, lang)} خدمات`}</small>}<RequestActionLine summary={summary} /></span>}
+            </button>
+            })}</div> : <div className="portal-card empty-requests"><span className="success-orbit"><span>↗</span></span><h2>{isEn ? 'No Requests Yet' : 'لا توجد طلبات بعد'}</h2><p>{t('عند تقديم طلب جديد، يمكنك متابعة تفاصيله وحالته من هنا.', 'Once you submit a new request, you can track its details and status here.')}</p><button className="primary-button" onClick={() => chooseView('catalog')}>{t('استعراض الخدمات ', 'Browse Services ')}<span>{isEn ? '→' : '←'}</span></button></div>}
           </>}
 
           {view === 'profile' && <ResearcherProfileView profile={profile} onProfileUpdated={onProfileUpdated} setNotice={setNotice} setError={setError} />}
@@ -488,6 +592,29 @@ function overallStatus(requestId: number | string, statuses: StatusRow[], status
   const names = [...new Set(itemStatuses.map((id) => statusName(statusById.get(id), lang)))]
   const fallback = statuses.find((status) => status.code === 'SUBMITTED')
   return names.length === 1 ? names[0] : names.length > 1 ? (lang === 'en' ? 'Services in multiple stages' : 'الخدمات في مراحل مختلفة') : (fallback ? pickName(fallback, lang) : (lang === 'en' ? 'Submitted' : 'تم التقديم'))
+}
+
+const formatCount = (value: number, lang: Lang) => new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'ar-EG').format(value)
+
+// Steps fill in the center's teal; the last filled step turns amber when the researcher must revise; all steps turn green once delivered.
+// A delivered service whose paper the journal rejected stays neutral grey: green would read as a success.
+// The bar is decorative: the stage count and the status text next to it carry the same meaning for screen readers and colour-blind users.
+function ProgressSteps({ progress, neutral = false }: { progress: ItemProgress; neutral?: boolean }) {
+  const { lang, isEn } = useI18n()
+  return <span className={`progress-steps progress-${progress.tone}${neutral ? ' progress-neutral' : ''}`}>
+    <span className="progress-track" aria-hidden="true">{Array.from({ length: progress.total }, (_, index) =>
+      <span key={index} className={index >= progress.step ? 'progress-step' : progress.tone === 'attention' && index === progress.step - 1 ? 'progress-step is-attention' : 'progress-step is-filled'} />)}</span>
+    <small className="progress-label">{progress.step < 1 ? '' : isEn ? `Stage ${progress.step} of ${progress.total}` : `المرحلة ${formatCount(progress.step, lang)} من ${formatCount(progress.total, lang)}`}</small>
+  </span>
+}
+
+function RequestActionLine({ summary }: { summary: RequestSummary }) {
+  const { lang, t } = useI18n()
+  return <span className={`request-action ${summary.needsAction ? 'is-researcher' : 'is-center'}`}>
+    <span className="request-action-text">{ACTION_TEXT[summary.action][lang]}</span>
+    {summary.action === 'revisions' && summary.revisionNote && <span className="request-action-note">{summary.revisionNote}</span>}
+    {summary.rejectedPublication && <span className="request-action-note">{t('قرار المجلة: مرفوض', 'Journal decision: rejected')}</span>}
+  </span>
 }
 
 export const OPTION_LABELS: Record<string, { ar: string; en: string }> = {
@@ -507,6 +634,42 @@ function optionLabel(code: string, lang: Lang = 'ar') {
   const isEn = lang === 'en'
   const entry = OPTION_LABELS[code]
   return entry ? (isEn ? entry.en : entry.ar) : code
+}
+
+function RevisedFileSection({ versions, canSend, onSubmit, onError }: {
+  versions: FileVersionRow[]
+  canSend: boolean
+  onSubmit: (formData: FormData) => Promise<void>
+  onError: (message: LocalizedText | null) => void
+}) {
+  const { t, lang } = useI18n()
+  const [submitting, setSubmitting] = useState(false)
+  const singleFlight = useSingleFlight()
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    setSubmitting(true)
+    onError(null)
+    try {
+      await singleFlight(() => onSubmit(new FormData(form)))
+      form.reset()
+    } catch (submitError) {
+      onError(friendlyErrorText(submitError))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+  return <section className="revised-file-section" data-testid="revised-file-section">
+    <h3>{t('النسخ المعدّلة', 'Revised Versions')}</h3>
+    {versions.length > 0 && <ul className="revised-file-list">{versions.map((version) => <li key={version.version_id}>
+      <span>{t('النسخة ', 'Version ')}{formatCount(version.version_no, lang)}</span><time>{formatDate(version.uploaded_at, lang)}</time>
+    </li>)}</ul>}
+    {canSend && <form className="revised-file-form" onSubmit={handleSubmit}>
+      <label>{t('ملف النسخة المعدّلة (PDF أو Word)', 'Revised file (PDF or Word)')}<small>{t('حتى ٢٠ ميجابايت، ولا يطّلع عليه إلا الموظف المكلَّف بطلبك. تبقى النسخ السابقة محفوظة.', 'Up to 20 MB, visible only to the staff assigned to your request. Earlier versions are kept.')}</small>
+        <input name="revised_file" type="file" required accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" /></label>
+      <button className="primary-button" type="submit" disabled={submitting}>{submitting ? t('جارٍ إرسال النسخة...', 'Sending...') : t('إرسال النسخة المعدّلة', 'Send Revised Version')}</button>
+    </form>}
+  </section>
 }
 
 const DECISION_LABELS: Record<PublicationRow['decision'], { ar: string; en: string }> = {

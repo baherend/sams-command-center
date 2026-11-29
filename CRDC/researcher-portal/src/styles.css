@@ -883,3 +883,53 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 [data-theme="dark"] .operational-item .request-card-status{background:color-mix(in srgb,var(--green) 20%,#10181e) !important;border-color:color-mix(in srgb,var(--green) 50%,transparent) !important;color:var(--green) !important}
 
 .request-number{font-size:.7em;font-weight:600;color:var(--muted);white-space:nowrap}
+
+/* ---------------------------------------------------------------------
+   Request progress (researcher "My Requests" cards and request detail).
+   Teal fills each completed stage, amber marks a stage waiting on the
+   researcher's revisions, deep green fills every stage once delivered
+   (dark enough to tell apart from the teal), grey if the journal rejected. The
+   stage count and status text always say the same thing in words.
+   --------------------------------------------------------------------- */
+.progress-steps{display:grid;gap:6px;margin-top:4px}
+.progress-track{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.progress-step{display:block;height:6px;border-radius:3px;background:#d5dbe0}
+.progress-step.is-filled{background:var(--orange,#00a3a9)}
+.progress-step.is-attention{background:#e8920c}
+.progress-done .progress-step.is-filled{background:#1e7b3a}
+.progress-done.progress-neutral .progress-step.is-filled{background:#5b6770}
+.progress-label{font-size:10px;color:var(--muted)}
+.request-item .progress-steps{margin:12px 0 4px}
+.request-progress-block{grid-column:1/-1;display:grid;gap:6px;padding-top:6px;padding-left:28px}
+.delivered-count{font-size:10px;color:var(--muted)}
+.request-action{display:grid;gap:3px;font-size:11px;line-height:1.7;border-radius:10px;padding:8px 11px}
+.request-action.is-researcher{background:#fff4e0;color:#7a4a00;font-weight:700}
+.request-action.is-center{background:#f1f5f7;color:#4d5961}
+.request-action-note{font-weight:400;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.request-detail-card>.request-action{margin:0 0 16px}
+.request-card-needs-action{border-color:#f0c27a}
+.request-card-done .request-card-status{background:#1e7b3a;color:#ffffff}
+.nav-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-inline-start:6px;padding:0 5px;border-radius:99px;background:#e8920c;color:#2b1a00;font-size:10px;font-weight:700;line-height:1}
+[data-theme="dark"] .progress-step:not(.is-filled):not(.is-attention){background:#2c3a46}
+[data-theme="dark"] .request-action.is-researcher{background:#3a2a10;color:#ffd08a}
+[data-theme="dark"] .request-action.is-center{background:#16222b;color:#b5c0c8}
+/* The generic dark rule for [class*="card"] uses !important, so these overrides need it too. */
+[data-theme="dark"] .request-card.request-card-needs-action{border-color:#8a5d1c !important}
+[data-theme="dark"] .request-card-done .request-card-status{background-color:#1f6f3a !important;color:#ffffff !important}
+[data-theme="dark"] .progress-done .progress-step.is-filled{background:#43b56a}
+[data-theme="dark"] .progress-done.progress-neutral .progress-step.is-filled{background:#76838d}
+
+/* Revised versions the researcher sends while revisions are requested. */
+.revised-file-section{border:1px solid #f0c27a;border-radius:15px;padding:15px 17px;margin:0 0 16px;display:grid;gap:12px}
+.revised-file-section h3{font-size:14px;margin:0}
+.revised-file-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.revised-file-list li{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#4d5961;border-bottom:1px solid #eef0f1;padding-bottom:7px}
+.revised-file-list time{color:var(--muted)}
+.revised-file-form{display:grid;gap:12px}
+.revised-file-form label{display:grid;gap:6px;font-size:12px;font-weight:600;color:#28333c}
+.revised-file-form small{font-weight:400;color:var(--muted);font-size:10px;line-height:1.8}
+[data-theme="dark"] .revised-file-section{border-color:#8a5d1c}
+[data-theme="dark"] .revised-file-list li{color:#b5c0c8;border-color:#1e2a34}
+[data-theme="dark"] .revised-file-form label{color:#e6ebef}
+.revised-badge{display:inline-block;margin-top:6px;font-size:10px;font-weight:700;color:#7a4a00;background:#fff4e0;border:1px solid #f0c27a;border-radius:99px;padding:4px 10px}
+[data-theme="dark"] .revised-badge{color:#ffd08a;background:#3a2a10;border-color:#8a5d1c}
