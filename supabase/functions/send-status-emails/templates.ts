@@ -3,7 +3,7 @@
 // Privacy: no national ID, passport, amounts, work title or staff notes. The email says what changed
 // and links to the portal; the details are read there after signing in.
 
-export type StatusEvent = 'PAYMENT_ORDER' | 'REVISIONS' | 'COMPLETED' | 'DELIVERED'
+export type StatusEvent = 'PAYMENT_ORDER' | 'REVISIONS' | 'COMPLETED' | 'DELIVERED' | 'PUB_ACCEPTED' | 'PUB_REJECTED'
 
 export type EmailInput = {
   event: StatusEvent
@@ -45,6 +45,22 @@ const COPY: Record<StatusEvent, { ar: Copy; en: Copy }> = {
       body: 'Work on this service is complete. The center will let you know when its outputs are delivered.',
       action: 'Track the request' },
   },
+  PUB_ACCEPTED: {
+    ar: { subject: 'قُبل بحثك للنشر', heading: 'تهانينا، قُبل بحثك للنشر',
+      body: 'أصدرت هيئة التحرير قرارها بقبول بحثك للنشر. يمكنك الاطلاع على بيانات المجلة والعدد وتاريخ القبول في صفحة الطلب.',
+      action: 'عرض تفاصيل القرار' },
+    en: { subject: 'Your paper was accepted for publication', heading: 'Congratulations, your paper was accepted',
+      body: 'The editorial board has accepted your paper for publication. The journal, issue and acceptance date are on the request page.',
+      action: 'View the decision' },
+  },
+  PUB_REJECTED: {
+    ar: { subject: 'صدر قرار هيئة التحرير بشأن بحثك', heading: 'صدر قرار هيئة التحرير بشأن بحثك',
+      body: 'قررت هيئة التحرير عدم قبول البحث للنشر في المجلة. يمكنك الاطلاع على تفاصيل القرار في صفحة الطلب، وللاستفسار تواصل مع المركز.',
+      action: 'عرض تفاصيل القرار' },
+    en: { subject: 'The editorial decision on your paper', heading: 'The editorial decision on your paper',
+      body: 'The editorial board decided not to accept the paper for publication in the journal. The details are on the request page; contact the center with any questions.',
+      action: 'View the decision' },
+  },
   DELIVERED: {
     ar: { subject: 'تم تسليم الخدمة', heading: 'تم تسليم الخدمة',
       body: 'سلّم المركز مخرجات هذه الخدمة. يمكنك مراجعة تفاصيل الطلب وسجل الحالة في البوابة.',
@@ -54,6 +70,9 @@ const COPY: Record<StatusEvent, { ar: Copy; en: Copy }> = {
       action: 'View the request' },
   },
 }
+
+export const isStatusEvent = (value: unknown): value is StatusEvent =>
+  typeof value === 'string' && Object.prototype.hasOwnProperty.call(COPY, value)
 
 const esc = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
