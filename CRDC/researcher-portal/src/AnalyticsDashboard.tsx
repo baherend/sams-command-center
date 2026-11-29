@@ -32,6 +32,51 @@ const normalizeStages = (raw: unknown): StageRow[] => list<StageRow>(raw).map((r
   treasury_median_days: r.treasury_median_days == null ? null : n(r.treasury_median_days),
 }))
 
+// Stages where the researcher, not the center, has to act.
+const RESEARCHER_STAGES = new Set(['REVISIONS'])
+
+type Segment = { key: string; label: string; days: number; who: 'researcher' | 'center' }
+
+// One bar of typical time per stage: amber while the researcher must act, teal while the center works.
+// Each stage uses its own median over the items that passed through it, so the total is indicative
+// rather than the median of whole requests; stages with a small sample are left out of the bar.
+function StageBar({ rows }: { rows: StageRow[] }) {
+  const { lang, isEn } = useI18n()
+  const name = (row: StageRow) => pickName({ name_ar: row.status_name_ar, name_en: row.status_name_en }, lang)
+  const segments: Segment[] = []
+  for (const row of rows) {
+    if (row.median_days == null || row.finished_count < MIN_STAGE_SAMPLE || row.median_days <= 0) continue
+    if (row.status_code === 'PAYMENT_ORDER' && row.researcher_median_days != null && row.treasury_median_days != null) {
+      segments.push({ key: 'PO-researcher', label: isEn ? `${name(row)}: researcher paying` : `${name(row)}: حتى يدفع الباحث`, days: row.researcher_median_days, who: 'researcher' })
+      segments.push({ key: 'PO-treasury', label: isEn ? `${name(row)}: treasury review` : `${name(row)}: مراجعة الخزينة`, days: row.treasury_median_days, who: 'center' })
+      continue
+    }
+    segments.push({ key: row.status_code, label: name(row), days: row.median_days, who: RESEARCHER_STAGES.has(row.status_code) ? 'researcher' : 'center' })
+  }
+  const total = segments.reduce((sum, segment) => sum + segment.days, 0)
+  if (segments.length === 0 || total <= 0) return null
+  const researcherShare = Math.round(100 * segments.filter((s) => s.who === 'researcher').reduce((sum, s) => sum + s.days, 0) / total)
+  const days = (value: number) => `${num.format(value)} ${isEn ? 'd' : 'يوم'}`
+  const summary = isEn
+    ? `About ${num.format(Math.round(total))} days in total; ${researcherShare}% of it waiting on the researcher.`
+    : `حوالي ${num.format(Math.round(total))} يوم إجمالًا، منها ${num.format(researcherShare)}٪ في انتظار الباحث.`
+  return <div className="stage-bar-block" data-testid="stage-bar">
+    <p className="stage-bar-summary">{summary}</p>
+    <div className="stage-bar" role="img" aria-label={summary}>
+      {segments.map((segment, index) => <span key={segment.key}
+        className={`stage-bar-segment is-${segment.who}${segment.who === 'center' && index % 2 ? ' is-alt' : ''}`}
+        style={{ flexGrow: segment.days }} title={`${segment.label}: ${days(segment.days)}`} />)}
+    </div>
+    <ul className="stage-bar-legend">{segments.map((segment, index) => <li key={segment.key}>
+      <span aria-hidden="true" className={`stage-bar-swatch is-${segment.who}${segment.who === 'center' && index % 2 ? ' is-alt' : ''}`} />
+      <span>{segment.label}</span><span className="stage-bar-days">{days(segment.days)}</span>
+    </li>)}</ul>
+    <p className="stage-bar-note">{isEn
+      ? 'Amber: waiting on the researcher. Teal: with the center. Each stage shows its own median, so the total is approximate.'
+      : 'الأصفر: في انتظار الباحث. الأخضر: لدى المركز. كل مرحلة بوسيطها هي، فالإجمالي تقريبي.'}</p>
+  </div>
+}
+
 function StageDurations({ rows }: { rows: StageRow[] }) {
   const { lang, isEn } = useI18n()
   const name = (row: StageRow) => pickName({ name_ar: row.status_name_ar, name_en: row.status_name_en }, lang)
@@ -47,6 +92,7 @@ function StageDurations({ rows }: { rows: StageRow[] }) {
     <p className="card-description">{isEn
       ? 'Median: half of the items left the stage faster than this. Items still in a stage are shown separately with how long they have waited so far, and always include older requests, whatever period is selected.'
       : 'الوسيط: نصف البنود خرجت من المرحلة في مدة أقل من هذا الرقم. البنود التي ما زالت في المرحلة تظهر منفصلة مع مدة انتظارها حتى الآن، وتشمل الطلبات القديمة دائمًا مهما كانت الفترة المختارة.'}</p>
+    <StageBar rows={rows} />
     {(slowest || mostWaiting) && <ul className="stage-highlights">
       {slowest && <li>{isEn ? 'Slowest stage: ' : 'أطول مرحلة: '}<strong>{name(slowest)}</strong>{isEn ? ', median ' : '، بوسيط '}<strong>{days(slowest.median_days)}</strong>{split(slowest) && <> ({split(slowest)})</>}</li>}
       {mostWaiting && <li>{isEn ? 'Most items waiting now: ' : 'أكثر مرحلة فيها بنود منتظرة الآن: '}<strong>{name(mostWaiting)}</strong>{isEn ? ` (${num.format(mostWaiting.waiting_count)} items)` : ` (${num.format(mostWaiting.waiting_count)} بند)`}</li>}

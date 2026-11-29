@@ -942,3 +942,19 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 [data-theme="dark"] .stage-highlights{color:#c4ced5}
 [data-theme="dark"] .stage-table tr.is-slowest th,[data-theme="dark"] .stage-table tr.is-slowest td{background:#3a2a10}
 .stage-split{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+
+/* Analytics: one bar of typical time per stage (amber = researcher, teal = center). */
+.stage-bar-block{display:grid;gap:10px;margin:0 0 16px}
+.stage-bar-summary{margin:0;font-size:13px;font-weight:700;color:#28333c}
+.stage-bar{display:flex;gap:2px;height:28px;border-radius:8px;overflow:hidden}
+.stage-bar-segment,.stage-bar-swatch{display:block;background:#5dcaa5}
+.stage-bar-segment{min-width:4px;flex-basis:0}
+.stage-bar-segment.is-alt,.stage-bar-swatch.is-alt{background:#9fe1cb}
+.stage-bar-segment.is-researcher,.stage-bar-swatch.is-researcher{background:#f2b84b}
+.stage-bar-legend{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:11px;color:#3d4a53}
+.stage-bar-legend li{display:flex;align-items:center;gap:8px}
+.stage-bar-swatch{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+.stage-bar-days{margin-inline-start:auto;color:var(--muted)}
+.stage-bar-note{margin:0;font-size:10px;color:var(--muted)}
+[data-theme="dark"] .stage-bar-summary{color:#e6ebef}
+[data-theme="dark"] .stage-bar-legend{color:#c4ced5}

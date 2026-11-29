@@ -88,6 +88,8 @@ async function expectAnalyticsDashboard(page: Page, firstPayload: unknown) {
   const stagePanel = body.getByTestId('stage-durations')
   await expect(stagePanel.getByRole('heading', { name: 'المدة في كل مرحلة' })).toBeVisible()
   await expect(stagePanel.getByRole('row')).toHaveCount(7)
+  // The synthetic history is large enough for the stage bar (needs 5+ finished items per stage).
+  await expect(stagePanel.getByTestId('stage-bar').getByRole('img')).toHaveAttribute('aria-label', /في انتظار الباحث/)
 
   const group = page.getByRole('group', { name: 'الفترة الزمنية' })
   for (const label of rangeLabels) await expect(group.getByRole('button', { name: label, exact: true })).toBeVisible()
