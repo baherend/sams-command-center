@@ -6,15 +6,15 @@ SELECT has_table('crdc', 'services', 'service catalog exists');
 SELECT is(
   (SELECT count(*)::integer FROM information_schema.tables
    WHERE table_schema = 'crdc' AND table_type = 'BASE TABLE'),
-  18,
-  'CRDC schema has the expected 18 tables including audit_log, notification_outbox and research_file_versions'
+  19,
+  'CRDC schema has the expected 19 tables including audit_log, notification_outbox, research_file_versions and consultation_requests'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_class c
    JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'crdc' AND c.relkind = 'r' AND c.relrowsecurity),
-  18,
-  'RLS is enabled on every CRDC table including audit_log, notification_outbox and research_file_versions'
+  19,
+  'RLS is enabled on every CRDC table including audit_log, notification_outbox, research_file_versions and consultation_requests'
 );
 SELECT ok(
   EXISTS (SELECT 1 FROM pg_constraint

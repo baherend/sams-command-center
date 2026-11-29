@@ -13,11 +13,11 @@
 
 ## 2. Database schema and workflows
 
-The `crdc` schema has 18 tables:
+The `crdc` schema has 19 tables:
 
 - **Catalog/reference:** `services`, `requirement_types`, `fee_schedule`, `degrees`, `degree_requirements`, `journals`, `journal_issues`, `request_statuses`. The five named lookup tables (`services`, `requirement_types`, `degrees`, `journals`, `request_statuses`) store both `name_ar` (NOT NULL) and `name_en` (nullable text), exposed alongside Arabic names in aggregate views/RPCs (`staff_dashboard_overview`, `viewer_dashboard_summary`, `get_analytics_dashboard`) and resolved in the frontend via `pickName(row, lang)` with `DB_EN_MAP` as fallback.
 - **People:** `researchers`, `staff_users`.
-- **Operations/publication/audit:** `service_requests`, `request_items`, `payments`, `request_status_history`, `publication_submissions`, `audit_log`, `research_file_versions` (revised research files sent while an item is in `REVISIONS`; append-only, written only by `crdc.submit_revised_research_file(...)`; version 1 remains `service_requests.research_file_path`).
+- **Operations/publication/audit:** `service_requests`, `request_items`, `payments`, `request_status_history`, `publication_submissions`, `audit_log`, `consultation_requests` (organizations' consulting requests; admin-only, contact details never copied to the audit log), `research_file_versions` (revised research files sent while an item is in `REVISIONS`; append-only, written only by `crdc.submit_revised_research_file(...)`; version 1 remains `service_requests.research_file_path`).
 - **Notifications:** `notification_outbox` (status-change email queue, `service_role` only; see `supabase/functions/send-status-emails/README.md`).
 
 Core relationships are `researchers → service_requests → request_items → request_status_history`; publication items may have one `publication_submissions` row linked to a journal and optional issue.
@@ -52,7 +52,7 @@ Roles:
 
 The safe aggregate views are `crdc.viewer_dashboard_summary` and `crdc.staff_dashboard_overview`. They contain grouped counts only, with no personal identifiers or case details.
 
-Public (signed-out) access goes only through schema `crdc_public` (migration `20261125120000_crdc_public_catalog.sql`): one `SECURITY DEFINER` function, `crdc_public.get_catalog()`, returns active services, their fees, degrees, degree requirements and journals as JSONB. `anon` has no `USAGE` on `crdc` or `private`; do not grant it, because every `crdc` function not explicitly revoked from `PUBLIC` would become callable from the internet. Add new public data as fields of this function, never as `anon` table grants. A hosted project must list `crdc_public` under Exposed schemas. pgTAP coverage: `supabase/tests/crdc_public_catalog_test.sql`. `CRDC/researcher-portal/vercel.json` sets the Content-Security-Policy and security headers (allowing only Supabase and the Hugging Face model download as remote origins); a new remote origin must be added there.
+Public (signed-out) access goes only through schema `crdc_public` (migration `20261125120000_crdc_public_catalog.sql`): two `SECURITY DEFINER` functions. `crdc_public.get_catalog()` returns active services, their fees, degrees, degree requirements and journals as JSONB. `crdc_public.submit_consultation_request(...)` (migration `20261129020000_crdc_consultation_requests.sql`) records one validated consultation request from an organization (honeypot, 3 per email per 24 hours, 100 per hour overall) and returns only `{"ok": true}`; requests are read only by active admins and changed only through `crdc.update_consultation_request(...)`. `anon` has no `USAGE` on `crdc` or `private`; do not grant it, because every `crdc` function not explicitly revoked from `PUBLIC` would become callable from the internet. Add new public data as fields of this function, never as `anon` table grants. A hosted project must list `crdc_public` under Exposed schemas. pgTAP coverage: `supabase/tests/crdc_public_catalog_test.sql`. `CRDC/researcher-portal/vercel.json` sets the Content-Security-Policy and security headers (allowing only Supabase and the Hugging Face model download as remote origins); a new remote origin must be added there.
 
 ## 4. Synthetic seed data
 

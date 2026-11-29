@@ -15,7 +15,8 @@ SELECT is(has_schema_privilege('anon', 'crdc_public', 'CREATE'), false, 'anon ca
 SELECT is((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p
            JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'crdc_public' AND has_function_privilege('anon', p.oid, 'EXECUTE')),
-  'get_catalog', 'get_catalog is the only function anon can execute in crdc_public');
+  'get_catalog,submit_consultation_request',
+  'anon can execute only the allow-listed crdc_public functions (catalog read, consultation request submit)');
 
 -- ---------- ground truth, read as the table owner ----------
 SELECT set_config('test.pc.services', (SELECT count(*)::text FROM crdc.services WHERE is_active), true);
