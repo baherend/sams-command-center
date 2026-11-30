@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { supabase } from './supabase'
-import { answerDatabaseQuestion, type AssistantIdentity } from './assistantData'
+import { answerDatabaseQuestion, databaseIntent, type AssistantIdentity, type LiveAnswer } from './assistantData'
 import MorshedAvatar from './MorshedAvatar'
 import { useI18n } from './i18n'
 import { friendlyError } from './errors'
@@ -34,6 +34,7 @@ type ChatMessage = {
   role: 'user' | 'assistant'
   text: string
   answer?: Answer
+  live?: LiveAnswer
 }
 
 type ModelState = { status: 'idle' | 'loading' | 'ready' | 'failed'; progress: number }
@@ -52,6 +53,29 @@ const SUGGESTIONS_EN = [
   'What similarity percentage is accepted?',
   'Difference between a thesis and a paper',
 ]
+
+// Shown first to signed-in users, so they can see Murshid also answers about their own work.
+const LIVE_SUGGESTION = {
+  researcher: { ar: 'طلبي وصل لفين؟', en: 'Where is my request now?' },
+  staff: { ar: 'إيه الشغل المسند ليا؟', en: 'What is assigned to me?' },
+  admin: { ar: 'إيه البنود اللي محتاجة تعيين؟', en: 'Which items need assigning?' },
+}
+const QUEUE_ROLES = ['admin', 'reviewer', 'publication_reviewer', 'language_reviewer', 'statistician', 'digital_transformation_officer', 'plagiarism_officer']
+
+/** Source for an answer read from the signed-in user's own account. */
+function LiveChain({ live }: { live: LiveAnswer }) {
+  const en = live.lang === 'en'
+  return (
+    <div className="kb-chain" aria-label={`${en ? 'Source' : 'المصدر'}: ${live.source.join(en ? ', ' : '، ')}`}>
+      {live.source.map((step, i) => (
+        <span key={i} className="kb-chain-step">
+          {i > 0 && <i aria-hidden="true" />}
+          <span className="kb-chain-node">{step}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
 
 const AUDIENCE: Record<string, Audience> = { egyptian: 'eg', expat: 'intl', staff: null, all: null }
 
@@ -99,15 +123,22 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
   const [showGreeting, setShowGreeting] = useState(false)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
+  const [checkingAccount, setCheckingAccount] = useState(false)
   const [model, setModel] = useState<ModelState>({ status: 'idle', progress: 0 })
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      text: t('أهلًا بك! أنا «مرشد»، مساعد الباحث في مركز الاستشارات والبحوث والتطوير. أجيب من الدليل الإجرائي فقط، وأذكر مصدر كل إجابة، وإذا لم تكن المعلومة في الدليل أخبرك بذلك بدلًا من التخمين. ويمكنني حساب رسوم النشر والتدقيق بعدد الصفحات، وترشيح المجلة المناسبة لتخصصك.',
-        'Welcome! I am Morshed, the researcher\'s assistant at CRDC. I answer only from the procedural guide and show the source of every answer; if the guide does not cover something, I say so instead of guessing. I can also calculate publication and proofreading fees by page count and suggest the right journal for your field.'),
+      text: t('أهلًا بك! أنا «مرشد»، مساعد الباحث في مركز الاستشارات والبحوث والتطوير. أجيب عن الإجراءات من الدليل الإجرائي فقط، وأذكر مصدر كل إجابة، وإذا لم تكن المعلومة في الدليل أخبرك بذلك بدلًا من التخمين. ويمكنني حساب رسوم النشر والتدقيق بعدد الصفحات، وترشيح المجلة المناسبة لتخصصك.',
+        'Welcome! I am Morshed, the researcher\'s assistant at CRDC. I answer procedure questions only from the procedural guide and show the source of every answer; if the guide does not cover something, I say so instead of guessing. I can also calculate publication and proofreading fees by page count and suggest the right journal for your field.')
+        + (identity?.kind === 'researcher' ? t('\nولأنك مسجّل الدخول، يمكنك أن تسألني عن حالة طلباتك.', '\nSince you are signed in, you can also ask me about the status of your requests.')
+          : identity?.kind === 'staff' && QUEUE_ROLES.includes(identity.role) ? t('\nولأنك مسجّل الدخول، يمكنك أن تسألني عن العمل المسند إليك.', '\nSince you are signed in, you can also ask me what is assigned to you.') : ''),
     },
   ])
+  const liveKey = identity?.kind === 'researcher' ? 'researcher'
+    : identity?.kind === 'staff' && QUEUE_ROLES.includes(identity.role) ? (identity.role === 'admin' ? 'admin' : 'staff') : null
+  const base = isEn ? SUGGESTIONS_EN : SUGGESTIONS_AR
+  const suggestions = liveKey ? [LIVE_SUGGESTION[liveKey][isEn ? 'en' : 'ar'], ...base.slice(0, 3)] : base
   const engineRef = useRef<Promise<MurshidEngine> | null>(null)
   const modelRef = useRef<Promise<void> | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
@@ -162,11 +193,12 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
 
     // Signed-in users can ask about their own requests or work queue. These are fixed queries that run
     // as the signed-in user, so RLS and the RPC's role checks decide what comes back.
-    if (identity && supabase) {
+    if (identity && supabase && databaseIntent(clean, identity.kind)) {
+      setCheckingAccount(true)
       try {
         const live = await answerDatabaseQuestion(supabase, identity, clean)
         if (live) {
-          setMessages((prev) => [...prev, { id: `d-${Date.now()}`, role: 'assistant', text: live }])
+          setMessages((prev) => [...prev, { id: `d-${Date.now()}`, role: 'assistant', text: live.text, live }])
           setBusy(false)
           return
         }
@@ -174,6 +206,8 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
         setMessages((prev) => [...prev, { id: `e-${Date.now()}`, role: 'assistant', text: friendlyError(error, {}, isEn ? 'en' : 'ar') }])
         setBusy(false)
         return
+      } finally {
+        setCheckingAccount(false)
       }
     }
 
@@ -238,7 +272,7 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
                 <MorshedAvatar size={42} compact />
                 <div>
                   <strong>{t('مرشد', 'Morshed')}</strong>
-                  <small>{t('يجيب من الدليل الإجرائي فقط', 'Answers only from the procedural guide')}</small>
+                  <small>{liveKey ? t('من الدليل الإجرائي ومن حسابك', 'From the procedural guide and your account') : t('يجيب من الدليل الإجرائي فقط', 'Answers only from the procedural guide')}</small>
                 </div>
               </div>
               <button type="button" className="kb-close-btn" onClick={() => setOpen(false)} aria-label={t('إغلاق مرشد', 'Close Morshed')}>
@@ -268,8 +302,9 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
                       <MorshedAvatar size={28} compact />
                       <div style={{ minWidth: 0 }}>
-                        <p className="kb-answer-text" dir={m.answer ? (m.answer.lang === 'en' ? 'ltr' : 'rtl') : undefined}><Linked text={m.text} /></p>
+                        <p className="kb-answer-text" dir={m.answer ? (m.answer.lang === 'en' ? 'ltr' : 'rtl') : m.live ? (m.live.lang === 'en' ? 'ltr' : 'rtl') : undefined}><Linked text={m.text} /></p>
                         {m.answer && <SourceChain answer={m.answer} />}
+                        {m.live && <LiveChain live={m.live} />}
                       </div>
                     </div>
                   ) : (
@@ -298,7 +333,7 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
               ))}
               {busy && (
                 <div className="kb-msg kb-msg-assistant">
-                  <p>{model.status === 'loading'
+                  <p>{checkingAccount ? t('جارٍ التحقق من حسابك...', 'Checking your account...') : model.status === 'loading'
                     ? t(`في انتظار اكتمال تحميل محرك البحث (${pct}%)…`, `Waiting for the search engine to finish loading (${pct}%)…`)
                     : t('جاري البحث في الدليل الإجرائي...', 'Searching the procedural guide...')}</p>
                 </div>
@@ -306,7 +341,7 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
             </div>
 
             <div className="kb-suggestions">
-              {(isEn ? SUGGESTIONS_EN : SUGGESTIONS_AR).map((s) => (
+              {suggestions.map((s) => (
                 <button key={s} type="button" disabled={busy} onClick={() => void askQuestion(s)}>
                   {s}
                 </button>
