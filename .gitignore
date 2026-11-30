@@ -35,6 +35,7 @@ CRDC/chatbot/index/
 CRDC/chatbot/logs/
 .vercel
 
-# Duplicate AI-agent skill copies (the team uses .claude/ only)
+# AI-agent skills: installed per developer from skills-lock.json (not committed)
+.claude/skills/
 .agents/
 agent/
