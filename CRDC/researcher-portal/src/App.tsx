@@ -7,6 +7,7 @@ import ResearcherPortal from './ResearcherPortal'
 const StaffConsole = lazy(() => import('./StaffConsole'))
 const AssistantWidget = lazy(() => import('./AssistantWidget'))
 import PublicHome from './PublicHome'
+import PublicSidebar from './PublicSidebar'
 import { friendlyErrorText, useSingleFlight, type LocalizedText } from './errors'
 import { useI18n, pickName } from './i18n'
 
@@ -342,24 +343,6 @@ export default function App() {
           <img className="brand-seal" src="/brand/crdc-seal-96.webp" width={48} height={48} alt="" />
           <span><strong>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</strong><small>{t('أكاديمية السادات للعلوم الإدارية', 'Sadat Academy for Management Sciences')}</small></span>
         </a>
-        {showHome && (
-          <nav className="public-nav" aria-label={t('أقسام الصفحة', 'Page sections')}>
-            <a href="#about">{t('عن المركز', 'About')}</a>
-            <a href="#requirements">{t('المتطلبات', 'Requirements')}</a>
-            <a href="#fees">{t('الرسوم', 'Fees')}</a>
-            <a href="#steps">{t('الخطوات', 'Steps')}</a>
-            <a href="#murshid">{t('مُرشِد', 'Murshid')}</a>
-            <a href="#journals">{t('المجلات', 'Journals')}</a>
-            <a href="#consulting">{t('الاستشارات', 'Consulting')}</a>
-            <a href="#contact">{t('تواصل', 'Contact')}</a>
-          </nav>
-        )}
-        {showHome && (
-          <div className="header-actions">
-            <a className="header-login" href="#login">{t('تسجيل الدخول', 'Sign in')}</a>
-            <a className="header-signup" href="#signup">{t('إنشاء حساب', 'Create account')}</a>
-          </div>
-        )}
         <img className="academy-logo" src="/brand/sams-logo-192.jpg" width={44} height={44} alt={t('شعار أكاديمية السادات للعلوم الإدارية', 'Sadat Academy for Management Sciences logo')} />
         {session && <button className="quiet-button" onClick={signOut}>{t('تسجيل الخروج', 'Sign Out')}</button>}
       </header>
@@ -369,8 +352,9 @@ export default function App() {
 
   if (showHome) {
     return (
-      <main className="page-shell" dir={dir}>
-        {header}
+      <div className="public-layout" dir={dir}>
+      <PublicSidebar />
+      <main className="page-shell public-main" dir={dir}>
         <section className="landing-hero" id="home">
           <article className="paper-sheet" aria-labelledby="landing-title">
             <header className="paper-running-head">
@@ -405,6 +389,7 @@ export default function App() {
         {footer}
         <Suspense fallback={null}><AssistantWidget audience="all" /></Suspense>
       </main>
+      </div>
     )
   }
 
