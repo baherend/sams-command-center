@@ -33,3 +33,4 @@ __pycache__/
 CRDC/chatbot/models/
 CRDC/chatbot/index/
 CRDC/chatbot/logs/
+.vercel
