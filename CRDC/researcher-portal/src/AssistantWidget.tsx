@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { supabase } from './supabase'\nimport { answerDatabaseQuestion, type AssistantIdentity } from './assistantData'
+import { supabase } from './supabase'
+import { answerDatabaseQuestion, type AssistantIdentity } from './assistantData'
 import MorshedAvatar from './MorshedAvatar'
 import { useI18n } from './i18n'
+import { friendlyError } from './errors'
 import { MurshidEngine } from './murshid/engine'
 import type { Audience } from './murshid/engine'
 import { loadEmbedder, loadFees, loadIndex } from './murshid/load'
@@ -91,7 +93,7 @@ function SourceChain({ answer }: { answer: Answer }) {
   )
 }
 
-export default function AssistantWidget({ audience, identity }: { audience: 'egyptian' | 'expat' | 'staff' | 'all'; identity: AssistantIdentity }) {
+export default function AssistantWidget({ audience, identity }: { audience: 'egyptian' | 'expat' | 'staff' | 'all'; identity?: AssistantIdentity }) {
   const { t, dir, isEn } = useI18n()
   const [open, setOpen] = useState(false)
   const [showGreeting, setShowGreeting] = useState(false)
@@ -157,6 +159,23 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
     setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', text: shown ?? clean }])
     setQuery('')
     setBusy(true)
+
+    // Signed-in users can ask about their own requests or work queue. These are fixed queries that run
+    // as the signed-in user, so RLS and the RPC's role checks decide what comes back.
+    if (identity && supabase) {
+      try {
+        const live = await answerDatabaseQuestion(supabase, identity, clean)
+        if (live) {
+          setMessages((prev) => [...prev, { id: `d-${Date.now()}`, role: 'assistant', text: live }])
+          setBusy(false)
+          return
+        }
+      } catch (error) {
+        setMessages((prev) => [...prev, { id: `e-${Date.now()}`, role: 'assistant', text: friendlyError(error, {}, isEn ? 'en' : 'ar') }])
+        setBusy(false)
+        return
+      }
+    }
 
     try {
       const engine = await getEngine()

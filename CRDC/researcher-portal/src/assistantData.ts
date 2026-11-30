@@ -11,7 +11,10 @@ export type AssistantIdentity =
 
 export function databaseIntent(question: string, kind: AssistantIdentity['kind']): 'researcher_status' | 'staff_assigned' | null {
   const q = question.toLowerCase()
-  if (kind === 'researcher' && /(حالة|حاله|وصل|اتابع|متابعة|متابعه|status|progress|track).*(طلب|تقديم|استمارة|بحث|رسالة|رساله|application|submission|request|paper|thesis)|(طلب|تقديم|استمارة|بحث|رسالة|رساله|application|submission|request|paper|thesis).*(حالة|حاله|status|progress)/i.test(q)) {
+  // A status question about the asker's own work needs a first-person marker; without it
+  // ("ما حالة البحث العلمي في مصر؟") the question stays with the procedural guide.
+  const ownWork = /(بتاعي|بتاعتي|بتوعي|طلبي|طلباتي|بحثي|رسالتي|تقديمي|استمارتي|حسابي|\bmy\b|\bmine\b)/i.test(q)
+  if (kind === 'researcher' && ownWork && /(حالة|حاله|وصل|اتابع|متابعة|متابعه|status|progress|track).*(طلب|تقديم|استمارة|بحث|رسالة|رساله|application|submission|request|paper|thesis)|(طلب|تقديم|استمارة|بحث|رسالة|رساله|application|submission|request|paper|thesis).*(حالة|حاله|status|progress)/i.test(q)) {
     return 'researcher_status'
   }
   if (kind === 'staff' && /(طلباتى|طلباتي|المسند|المسندة|الشغل عندي|assigned|my queue|my work|requests assigned)/i.test(q)) {
@@ -38,6 +41,16 @@ const STATUS_EN: Record<string, string> = {
   REVISIONS: 'Researcher revisions requested',
   COMPLETED: 'Service completed',
   DELIVERED: 'Delivered',
+}
+
+const QUEUE_AR: Record<string, string> = { MIXED: 'حالات متعددة', NO_ITEMS: 'بدون خدمات' }
+const QUEUE_EN: Record<string, string> = { MIXED: 'Mixed statuses', NO_ITEMS: 'No service items' }
+
+/** Readable label for a status or queue code; never shows the raw code to the user. */
+export function statusLabel(code: string | null | undefined, en: boolean): string {
+  const key = code ?? ''
+  return (en ? (STATUS_EN[key] ?? QUEUE_EN[key]) : (STATUS_AR[key] ?? QUEUE_AR[key]))
+    ?? (en ? 'Status unavailable' : 'الحالة غير متاحة')
 }
 
 const isEnglish = (q: string) => !/[\u0600-\u06FF]/.test(q)
@@ -97,7 +110,7 @@ export async function answerDatabaseQuestion(
     const rows = (data ?? []).slice(0, 5)
     if (!rows.length) return en ? 'There are no requests in your accessible work queue right now.' : 'مفيش طلبات ظاهرة في قائمة العمل المتاحة لحسابك حاليًا.'
     return (en ? 'Requests in your accessible work queue:' : 'الطلبات الموجودة في قائمة العمل المتاحة لحسابك:') + '\n' +
-      rows.map((r: { work_title?: string; queue_status_code?: string }, i: number) => `${i + 1}. ${r.work_title || (en ? 'Research request' : 'طلب بحث')} — ${r.queue_status_code || (en ? 'Status unavailable' : 'الحالة غير متاحة')}`).join('\n')
+      rows.map((r: { work_title?: string; queue_status_code?: string }, i: number) => `${i + 1}. ${r.work_title || (en ? 'Research request' : 'طلب بحث')} — ${statusLabel(r.queue_status_code, en)}`).join('\n')
   }
   return null
 }
