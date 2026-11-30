@@ -67,7 +67,7 @@ export default function App() {
       setHash(next)
       if (next === '#signup') setMode('sign-up')
       if (next === '#login') setMode('sign-in')
-      if (next === '#login' || next === '#signup') window.scrollTo(0, 0)
+      if (next === '#login' || next === '#signup' || next === '#organizations') window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -335,6 +335,8 @@ export default function App() {
   }
 
   const showHome = !session && hash !== '#login' && hash !== '#signup'
+  // The consulting page for organizations: a separate audience from researchers.
+  const showOrganizations = showHome && hash === '#organizations'
 
   const header = (
       <header className="topbar">
@@ -344,14 +346,16 @@ export default function App() {
         </a>
         {showHome && (
           <nav className="public-nav" aria-label={t('أقسام الصفحة', 'Page sections')}>
-            <a href="#about">{t('عن المركز', 'About')}</a>
-            <a href="#requirements">{t('المتطلبات', 'Requirements')}</a>
-            <a href="#fees">{t('الرسوم', 'Fees')}</a>
-            <a href="#steps">{t('الخطوات', 'Steps')}</a>
-            <a href="#murshid">{t('مُرشِد', 'Murshid')}</a>
-            <a href="#journals">{t('المجلات', 'Journals')}</a>
-            <a href="#consulting">{t('الاستشارات', 'Consulting')}</a>
-            <a href="#contact">{t('تواصل', 'Contact')}</a>
+            {showOrganizations ? (
+              <a href="#">{t('خدمات الباحثين', 'Researcher services')}</a>
+            ) : (<>
+              <a href="#requirements">{t('المتطلبات', 'Requirements')}</a>
+              <a href="#fees">{t('الرسوم', 'Fees')}</a>
+              <a href="#steps">{t('الخطوات', 'Steps')}</a>
+              <a href="#journals">{t('المجلات', 'Journals')}</a>
+              <a href="#about">{t('عن المركز', 'About')}</a>
+            </>)}
+            <a className={`nav-audience${showOrganizations ? ' is-current' : ''}`} href="#organizations" aria-current={showOrganizations ? 'page' : undefined}>{t('للمؤسسات', 'For organizations')}</a>
           </nav>
         )}
         {showHome && (
@@ -366,6 +370,17 @@ export default function App() {
   )
 
   const footer = <footer className="page-footer"><span>CRDC</span><span>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</span><span>{t('نموذج أولي، وبياناتك محمية', 'Prototype · Your data is secure')}</span></footer>
+
+  if (showOrganizations) {
+    return (
+      <main className="page-shell" dir={dir}>
+        {header}
+        <PublicHome view="organizations" />
+        {footer}
+        <Suspense fallback={null}><AssistantWidget audience="all" /></Suspense>
+      </main>
+    )
+  }
 
   if (showHome) {
     return (

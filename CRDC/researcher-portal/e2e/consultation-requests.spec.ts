@@ -13,7 +13,11 @@ test('an organization requests a consultation without an account and an admin fo
 
   // Visitor, signed out, on the public home.
   await page.goto('/')
-  await page.getByRole('navigation', { name: 'أقسام الصفحة' }).getByRole('link', { name: 'الاستشارات' }).click()
+  // Organizations have their own page, reached from the home teaser and the header.
+  await expect(page.getByRole('heading', { name: 'هل تمثّل جهة أو مؤسسة؟' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'أقسام الصفحة' }).getByRole('link', { name: 'للمؤسسات' }).click()
+  await expect(page).toHaveURL(/#organizations$/)
+  await expect(page.getByRole('heading', { name: 'ما المطلوب قبل مناقشة رسالتك؟' })).toHaveCount(0)
   const section = page.locator('#consulting')
   await expect(section.getByRole('heading', { name: 'استشارات للمؤسسات' })).toBeVisible()
   // Step 1: what the organization needs.

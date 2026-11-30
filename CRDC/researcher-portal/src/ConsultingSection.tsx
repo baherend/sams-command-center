@@ -61,6 +61,7 @@ export default function ConsultingSection() {
   const [error, setError] = useState<LocalizedText | null>(null)
   const singleFlight = useSingleFlight()
   const stepHeading = useRef<HTMLHeadingElement>(null)
+  const formCard = useRef<HTMLDivElement>(null)
   const shownStage = useRef(`${step}-${sent}`)
 
   // Move focus to the new step's heading so keyboard and screen-reader users know the step changed.
@@ -133,6 +134,7 @@ export default function ConsultingSection() {
         <h2 id="consulting-title">{t('استشارات للمؤسسات', 'Consulting for organizations')}</h2>
         <p>{t('نساعد الجهات الحكومية والشركات والمؤسسات غير الربحية والتعليمية على تطوير طريقة عملها، بخبرة أكاديمية من أكاديمية السادات للعلوم الإدارية وحلول مبنية على أسس علمية.',
           'We help government bodies, companies, non-profits and educational institutions improve how they work, with academic expertise from Sadat Academy for Management Sciences and evidence-based solutions.')}</p>
+        <button type="button" className="primary-button consult-jump" onClick={() => { formCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); window.setTimeout(() => stepHeading.current?.focus({ preventScroll: true }), 400) }}>{t('اطلب استشارة', 'Request a consultation')}</button>
       </div>
 
       <ul className="consulting-areas">
@@ -144,7 +146,7 @@ export default function ConsultingSection() {
         {STEPS.map(([titleAr, titleEn, bodyAr, bodyEn]) => <li key={titleEn}><strong>{t(titleAr, titleEn)}</strong><p>{t(bodyAr, bodyEn)}</p></li>)}
       </ol>
 
-      <div className="form-card consulting-form-card">
+      <div className="form-card consulting-form-card" ref={formCard}>
         {sent ? (
           <div className="consult-done">
             <h3 className="consulting-subhead" tabIndex={-1} ref={stepHeading}>{t('وصل طلبكم', 'Your request arrived')}</h3>
