@@ -11,7 +11,7 @@ export type AssistantIdentity =
 
 export function databaseIntent(question: string, kind: AssistantIdentity['kind']): 'researcher_status' | 'staff_assigned' | null {
   const q = question.toLowerCase()
-  if (kind === 'researcher' && /(حالة|حاله|وصل|اتابع|متابعة|متابعه|status|progress|track).*(طلب|بحث|رسالة|رساله|request|paper|thesis)|(طلب|بحث|رسالة|رساله|request|paper|thesis).*(حالة|حاله|status|progress)/i.test(q)) {
+  if (kind === 'researcher' && /(حالة|حاله|وصل|اتابع|متابعة|متابعه|status|progress|track).*(طلب|تقديم|استمارة|بحث|رسالة|رساله|application|submission|request|paper|thesis)|(طلب|تقديم|استمارة|بحث|رسالة|رساله|application|submission|request|paper|thesis).*(حالة|حاله|status|progress)/i.test(q)) {
     return 'researcher_status'
   }
   if (kind === 'staff' && /(طلباتى|طلباتي|المسند|المسندة|الشغل عندي|assigned|my queue|my work|requests assigned)/i.test(q)) {
