@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { supabase } from './supabase'
+import { supabase } from './supabase'\nimport { answerDatabaseQuestion, type AssistantIdentity } from './assistantData'
 import MorshedAvatar from './MorshedAvatar'
 import { useI18n } from './i18n'
 import { MurshidEngine } from './murshid/engine'
@@ -91,7 +91,7 @@ function SourceChain({ answer }: { answer: Answer }) {
   )
 }
 
-export default function AssistantWidget({ audience }: { audience: 'egyptian' | 'expat' | 'staff' | 'all' }) {
+export default function AssistantWidget({ audience, identity }: { audience: 'egyptian' | 'expat' | 'staff' | 'all'; identity: AssistantIdentity }) {
   const { t, dir, isEn } = useI18n()
   const [open, setOpen] = useState(false)
   const [showGreeting, setShowGreeting] = useState(false)
