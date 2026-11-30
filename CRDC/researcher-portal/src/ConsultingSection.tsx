@@ -61,10 +61,17 @@ export default function ConsultingSection() {
   const [error, setError] = useState<LocalizedText | null>(null)
   const singleFlight = useSingleFlight()
   const stepHeading = useRef<HTMLHeadingElement>(null)
-  const moved = useRef(false)
+  const shownStage = useRef(`${step}-${sent}`)
 
   // Move focus to the new step's heading so keyboard and screen-reader users know the step changed.
-  useEffect(() => { if (moved.current) stepHeading.current?.focus(); moved.current = true }, [step, sent])
+  // Compares with the stage already shown, so the first render (and React's development double
+  // effect run) never moves focus or scrolls the page.
+  useEffect(() => {
+    const stage = `${step}-${sent}`
+    if (shownStage.current === stage) return
+    shownStage.current = stage
+    stepHeading.current?.focus()
+  }, [step, sent])
 
   const number = (value: number) => new Intl.NumberFormat(isEn ? 'en-US' : 'ar-EG').format(value)
   const toggleArea = (code: string) => {
