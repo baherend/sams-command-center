@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from './supabase'
 import { friendlyErrorText, useSingleFlight, type LocalizedText } from './errors'
 import { useI18n } from './i18n'
@@ -25,6 +25,9 @@ export const CONSULTING_AREAS = [
     bodyEn: 'Quality systems such as ISO 9001, accreditation readiness, performance measurement and continuous improvement.' },
 ] as const
 
+// Offered when an organization cannot name the area yet; stored as 'unsure' and never combined with others.
+export const UNSURE_AREA = { code: 'unsure', ar: 'غير متأكدين بعد', en: 'Not sure yet' } as const
+
 export const SECTORS = [
   { code: 'government', ar: 'جهة حكومية', en: 'Government body' },
   { code: 'private', ar: 'شركة أو مؤسسة خاصة', en: 'Private company' },
@@ -49,18 +52,40 @@ const STEPS = [
 
 export default function ConsultingSection() {
   const { t, lang, isEn } = useI18n()
+  const [step, setStep] = useState<1 | 2>(1)
   const [areas, setAreas] = useState<string[]>([])
+  const [need, setNeed] = useState('')
+  const [showOptional, setShowOptional] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<LocalizedText | null>(null)
   const singleFlight = useSingleFlight()
+  const stepHeading = useRef<HTMLHeadingElement>(null)
+  const moved = useRef(false)
 
-  const toggleArea = (code: string) => setAreas((current) => current.includes(code) ? current.filter((value) => value !== code) : [...current, code])
+  // Move focus to the new step's heading so keyboard and screen-reader users know the step changed.
+  useEffect(() => { if (moved.current) stepHeading.current?.focus(); moved.current = true }, [step, sent])
+
+  const number = (value: number) => new Intl.NumberFormat(isEn ? 'en-US' : 'ar-EG').format(value)
+  const toggleArea = (code: string) => {
+    setError(null)
+    setAreas((current) => {
+      if (code === UNSURE_AREA.code) return current.includes(code) ? [] : [code]
+      const withoutUnsure = current.filter((value) => value !== UNSURE_AREA.code)
+      return withoutUnsure.includes(code) ? withoutUnsure.filter((value) => value !== code) : [...withoutUnsure, code]
+    })
+  }
+
+  function next() {
+    if (areas.length === 0) { setError({ ar: 'اختر مجالًا واحدًا على الأقل، أو «غير متأكدين بعد».', en: 'Choose at least one area, or “Not sure yet”.' }); return }
+    if (need.trim().length < 20) { setError({ ar: 'صِف التحدي في ٢٠ حرفًا على الأقل.', en: 'Describe the challenge in at least 20 characters.' }); return }
+    setError(null)
+    setStep(2)
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
-    if (areas.length === 0) { setError({ ar: 'اختر مجالًا واحدًا على الأقل.', en: 'Choose at least one area.' }); return }
     if (!supabase) { setError({ ar: 'الخدمة غير متاحة الآن. تواصل مع المركز مباشرة.', en: 'The service is unavailable right now. Please contact the center directly.' }); return }
     const form = new FormData(event.currentTarget)
     const text = (name: string) => String(form.get(name) ?? '').trim()
@@ -69,14 +94,14 @@ export default function ConsultingSection() {
       await singleFlight(async () => {
         const { error: rpcError } = await supabase!.schema('crdc_public').rpc('submit_consultation_request', {
           p_org_name: text('org_name'),
-          p_sector: text('sector'),
-          p_employee_band: text('employee_band'),
+          p_sector: text('sector') || null,
+          p_employee_band: text('employee_band') || null,
           p_areas: areas,
-          p_need_description: text('need_description'),
+          p_need_description: need.trim(),
           p_contact_name: text('contact_name'),
-          p_contact_role: text('contact_role') || null,
+          p_contact_role: null,
           p_contact_email: text('contact_email'),
-          p_contact_phone: text('contact_phone') || null,
+          p_contact_phone: text('contact_phone'),
           p_consent: form.get('consent') === 'on',
           p_website: text('website') || null,
         })
@@ -89,6 +114,11 @@ export default function ConsultingSection() {
       setSubmitting(false)
     }
   }
+
+  const progress = (current: 1 | 2) => <>
+    <span className="consult-step-count">{isEn ? `${current} of 2` : `${number(current)} من ${number(2)}`}</span>
+    <span className="consult-step-bar" aria-hidden="true"><span className="is-done" />{current === 2 ? <span className="is-done" /> : <span />}</span>
+  </>
 
   return (
     <section className="public-section consulting" id="consulting" aria-labelledby="consulting-title">
@@ -108,34 +138,50 @@ export default function ConsultingSection() {
       </ol>
 
       <div className="form-card consulting-form-card">
-        <h3 className="consulting-subhead" id="consulting-form-title">{t('اطلب استشارة لمؤسستك', 'Request a consultation for your organization')}</h3>
         {sent ? (
-          <p className="message success" role="status" data-testid="consulting-sent">{t('وصل طلبك. سيتواصل معك فريق المركز على البريد الإلكتروني الذي أدخلته.', 'Your request arrived. The center’s team will contact you at the email you entered.')}</p>
+          <div className="consult-done">
+            <h3 className="consulting-subhead" tabIndex={-1} ref={stepHeading}>{t('وصل طلبكم', 'Your request arrived')}</h3>
+            <p className="message success" role="status" data-testid="consulting-sent">{t('سيتواصل معكم فريق المركز قريبًا عبر الهاتف أو البريد الإلكتروني الذي أدخلتموه.', 'The center’s team will contact you soon by the phone or email you entered.')}</p>
+          </div>
+        ) : step === 1 ? (
+          <div className="consult-step" data-testid="consult-step-1">
+            <div className="consult-step-head"><h3 className="consulting-subhead" tabIndex={-1} ref={stepHeading}>{t('ما الذي تحتاجونه؟', 'What do you need?')}</h3>{progress(1)}</div>
+            <div className="consult-tiles" role="group" aria-label={t('المجالات المطلوبة', 'Areas you need')}>
+              {[...CONSULTING_AREAS, UNSURE_AREA].map((area) => <button key={area.code} type="button" aria-pressed={areas.includes(area.code)}
+                className={`consult-tile${area.code === UNSURE_AREA.code ? ' is-unsure' : ''}`} onClick={() => toggleArea(area.code)}>
+                {areas.includes(area.code) && <span aria-hidden="true">✓ </span>}{isEn ? area.en : area.ar}</button>)}
+            </div>
+            <label className="consult-need-field">{t('صِف التحدي باختصار', 'Briefly describe the challenge')}
+              <textarea value={need} onChange={(event) => { setNeed(event.target.value); setError(null) }} rows={3} maxLength={2000}
+                placeholder={t('مثال: نحتاج إلى ميكنة إجراءات شؤون العاملين وربطها بالأرشيف.', 'Example: we need to digitize HR procedures and link them to our archive.')} /></label>
+            {error && <p className="message error" role="alert">{error[lang]}</p>}
+            <button className="primary-button" type="button" onClick={next}>{t('التالي', 'Next')}</button>
+          </div>
         ) : (
-          <form className="form-stack consulting-form" onSubmit={handleSubmit} aria-labelledby="consulting-form-title">
+          <form className="form-stack consulting-form consult-step" onSubmit={handleSubmit} data-testid="consult-step-2">
+            <div className="consult-step-head"><h3 className="consulting-subhead" tabIndex={-1} ref={stepHeading}>{t('كيف نتواصل معكم؟', 'How can we reach you?')}</h3>{progress(2)}</div>
             <label>{t('اسم الجهة', 'Organization name')}<input name="org_name" required minLength={2} maxLength={200} autoComplete="organization" /></label>
+            <label>{t('اسم مسؤول التواصل', 'Contact person')}<input name="contact_name" required minLength={2} maxLength={120} autoComplete="name" /></label>
             <div className="two-fields">
-              <label>{t('نوع الجهة', 'Type of organization')}<select name="sector" required defaultValue=""><option value="" disabled>{t('اختر', 'Choose')}</option>{SECTORS.map((sector) => <option key={sector.code} value={sector.code}>{isEn ? sector.en : sector.ar}</option>)}</select></label>
-              <label>{t('عدد العاملين', 'Number of employees')}<select name="employee_band" required defaultValue=""><option value="" disabled>{t('اختر', 'Choose')}</option>{EMPLOYEE_BANDS.map((band) => <option key={band.code} value={band.code}>{isEn ? band.en : band.ar}</option>)}</select></label>
-            </div>
-            <fieldset className="consulting-area-choices">
-              <legend>{t('المجالات المطلوبة', 'Areas you need')}</legend>
-              {CONSULTING_AREAS.map((area) => <label key={area.code} className="fee-option"><input type="checkbox" checked={areas.includes(area.code)} onChange={() => toggleArea(area.code)} /><span className="fee-option-copy"><strong>{isEn ? area.en : area.ar}</strong></span></label>)}
-            </fieldset>
-            <label>{t('صف احتياجكم باختصار', 'Briefly describe what you need')}<textarea name="need_description" required minLength={20} maxLength={2000} rows={4} /></label>
-            <div className="two-fields">
-              <label>{t('اسم مسؤول التواصل', 'Contact person')}<input name="contact_name" required minLength={2} maxLength={120} autoComplete="name" /></label>
-              <label>{t('المسمى الوظيفي (اختياري)', 'Job title (optional)')}<input name="contact_role" maxLength={120} autoComplete="organization-title" /></label>
-            </div>
-            <div className="two-fields">
+              <label>{t('رقم الهاتف المحمول', 'Mobile number')}<input name="contact_phone" type="tel" required maxLength={20} pattern="[+0-9\s\-()]{7,20}" autoComplete="tel" dir="ltr" /></label>
               <label>{t('البريد الإلكتروني', 'Email')}<input name="contact_email" type="email" required maxLength={254} autoComplete="email" dir="ltr" /></label>
-              <label>{t('الهاتف (اختياري)', 'Phone (optional)')}<input name="contact_phone" type="tel" maxLength={20} pattern="[+0-9\s\-()]{7,20}" autoComplete="tel" dir="ltr" /></label>
             </div>
+            {showOptional ? (
+              <div className="two-fields">
+                <label>{t('نوع الجهة (اختياري)', 'Type (optional)')}<select name="sector" defaultValue=""><option value="">{t('— اختر —', '— Choose —')}</option>{SECTORS.map((sector) => <option key={sector.code} value={sector.code}>{isEn ? sector.en : sector.ar}</option>)}</select></label>
+                <label>{t('عدد العاملين (اختياري)', 'Employees (optional)')}<select name="employee_band" defaultValue=""><option value="">{t('— اختر —', '— Choose —')}</option>{EMPLOYEE_BANDS.map((band) => <option key={band.code} value={band.code}>{isEn ? band.en : band.ar}</option>)}</select></label>
+              </div>
+            ) : (
+              <button type="button" className="consult-add-optional" onClick={() => setShowOptional(true)}>+ {t('أضف نوع الجهة وعدد العاملين (اختياري)', 'Add organization type and size (optional)')}</button>
+            )}
             {/* Hidden from people; automated form-fillers complete it and their submission is discarded. */}
             <label className="visually-hidden" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
             <label className="fee-option consulting-consent"><input type="checkbox" name="consent" required /><span className="fee-option-copy"><small>{t('أوافق على أن يتواصل معي المركز بخصوص هذا الطلب، وتُستخدم بياناتي لهذا الغرض فقط.', 'I agree that the center may contact me about this request and use my details for this purpose only.')}</small></span></label>
             {error && <p className="message error" role="alert">{error[lang]}</p>}
-            <button className="primary-button" type="submit" disabled={submitting}>{submitting ? t('جارٍ الإرسال...', 'Sending...') : t('إرسال الطلب', 'Send request')}<span aria-hidden="true">{isEn ? '→' : '←'}</span></button>
+            <div className="consult-actions">
+              <button className="quiet-button" type="button" onClick={() => { setError(null); setStep(1) }}>{t('رجوع', 'Back')}</button>
+              <button className="primary-button" type="submit" disabled={submitting}>{submitting ? t('جارٍ الإرسال...', 'Sending...') : t('إرسال الطلب', 'Send request')}</button>
+            </div>
           </form>
         )}
       </div>

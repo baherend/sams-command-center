@@ -100,6 +100,9 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
   // Workable items per reviewer/statistician, shown while assigning. Admin only; refreshed after each assignment.
   const [workload, setWorkload] = useState<Map<string, { open: number; revisions: number }>>(new Map())
   const [workloadVersion, setWorkloadVersion] = useState(0)
+  // New consultation requests waiting for a first contact; shown on the admin's tab.
+  const [newConsultations, setNewConsultations] = useState(0)
+  const [consultationVersion, setConsultationVersion] = useState(0)
   const singleFlight = useSingleFlight()
   const canViewOverview = staff.role === 'admin' || staff.role === 'viewer'
   const isAdmin = staff.role === 'admin'
@@ -246,6 +249,14 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
     })()
     return () => { alive = false }
   }, [isAdmin, view, workloadVersion])
+
+  useEffect(() => {
+    if (!isAdmin || !supabase) return
+    let alive = true
+    void supabase.schema('crdc').from('consultation_requests').select('consultation_id', { count: 'exact', head: true }).eq('status', 'new')
+      .then(({ count, error: countError }) => { if (alive && !countError) setNewConsultations(count ?? 0) })
+    return () => { alive = false }
+  }, [isAdmin, view, consultationVersion])
 
   const workloadText = (staffId: string) => {
     const load = workload.get(staffId)
@@ -443,7 +454,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
         {isAdmin && analyticsButton}
         {(isAdmin || isCashier) && <button className={view === 'cashier' ? 'active' : ''} aria-current={view === 'cashier' ? 'page' : undefined} onClick={() => { setView('cashier'); setError(null); setNotice(null) }}>{isEn ? 'Review Payment Receipts' : 'مراجعة إيصالات السداد'}</button>}
         {isAdmin && <button className={view === 'requests' ? 'active' : ''} aria-current={view === 'requests' ? 'page' : undefined} onClick={() => { setView('requests'); setError(null); setNotice(null) }}>{isEn ? 'Requests & Assignments' : 'إدارة الطلبات والتعيينات'}</button>}
-        {isAdmin && <button className={view === 'consulting' ? 'active' : ''} aria-current={view === 'consulting' ? 'page' : undefined} onClick={() => { setView('consulting'); setError(null); setNotice(null) }}>{isEn ? 'Consultation Requests' : 'طلبات الاستشارات'}</button>}
+        {isAdmin && <button className={view === 'consulting' ? 'active' : ''} aria-current={view === 'consulting' ? 'page' : undefined} onClick={() => { setView('consulting'); setError(null); setNotice(null) }}>{isEn ? 'Consultation Requests' : 'طلبات الاستشارات'}{newConsultations > 0 && <span className="nav-badge" data-testid="new-consultations" aria-label={isEn ? `${newConsultations} new` : `${new Intl.NumberFormat('ar-EG').format(newConsultations)} جديد`}>{new Intl.NumberFormat(isEn ? 'en-US' : 'ar-EG').format(newConsultations)}</span>}</button>}
         {canOperate && <button className={view === 'assigned' ? 'active' : ''} aria-current={view === 'assigned' ? 'page' : undefined} onClick={() => { setView('assigned'); setError(null); setNotice(null) }}>{isAdmin ? (isEn ? 'All Requests & Items' : 'كل الطلبات والبنود') : (isEn ? 'My Assigned Requests' : 'الطلبات المسندة إليّ')}</button>}
       </nav>
 
@@ -470,7 +481,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
             )}
           </>
         ) : view === 'consulting' && isAdmin ? (
-          <ConsultationQueueView />
+          <ConsultationQueueView onChanged={() => setConsultationVersion((version) => version + 1)} />
         ) : view === 'cashier' ? (
           <CashierQueueView isAdmin={isAdmin} isCashier={isCashier} statusById={statusById} onStatusesLoaded={setStatuses} onServicesLoaded={setServices} />
         ) : view === 'requests' ? (
