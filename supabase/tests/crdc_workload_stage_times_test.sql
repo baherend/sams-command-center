@@ -83,6 +83,14 @@ SELECT ok(NOT (current_setting('test.w8.stages') ~* '(researcher_id|auth_user|em
 -- Exact numbers on this item alone: a one-day window cannot hold seed requests created earlier.
 UPDATE crdc.service_requests SET created_at = now() WHERE work_title = 'W8 REQUEST';
 UPDATE crdc.service_requests SET created_at = now() - interval '30 days' WHERE work_title <> 'W8 REQUEST' AND created_at > now() - interval '2 days';
+-- Seed items now waiting in revisions are counted whatever the window and would shift the
+-- waiting median; move them on for this check only (rolled back with the test).
+SET LOCAL session_replication_role = replica;
+UPDATE crdc.request_items i SET status_id = (SELECT status_id FROM crdc.request_statuses WHERE code = 'IN_PROGRESS')
+FROM crdc.service_requests sr
+WHERE sr.request_id = i.request_id AND sr.work_title <> 'W8 REQUEST'
+  AND i.status_id = (SELECT status_id FROM crdc.request_statuses WHERE code = 'REVISIONS');
+SET LOCAL session_replication_role = origin;
 SELECT set_config('request.jwt.claims','{"sub":"d8000000-0000-0000-0000-000000000002","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 SELECT set_config('test.w8.day', crdc.get_stage_durations(1)::text, true);
