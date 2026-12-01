@@ -1057,6 +1057,5 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 }
 
 
-.public-layout[dir=rtl] .public-mobilebar{flex-direction:row-reverse}
 .public-mobilebar{justify-content:flex-start}
 .public-menu-button{order:-1}
