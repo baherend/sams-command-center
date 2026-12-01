@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { lum, openPublic } from './public-layout-helpers'
 
-const HREFS = ['#about', '#requirements', '#fees', '#steps', '#murshid', '#journals', '#consulting', '#contact']
-const LABELS = { ar: ['عن المركز', 'المتطلبات', 'الرسوم', 'الخطوات', 'مُرشِد', 'المجلات', 'الاستشارات', 'تواصل'], en: ['About', 'Requirements', 'Fees', 'Steps', 'Murshid', 'Journals', 'Consulting', 'Contact'] }
+const HREFS = ['#about', '#requirements', '#fees', '#steps', '#murshid', '#journals', '#contact', '#organizations']
+const LABELS = { ar: ['عن المركز', 'المتطلبات', 'الرسوم', 'الخطوات', 'مُرشِد', 'المجلات', 'تواصل', 'للمؤسسات'], en: ['About', 'Requirements', 'Fees', 'Steps', 'Murshid', 'Journals', 'Contact', 'For organizations'] }
 const NAV = { ar: 'أقسام الصفحة', en: 'Page sections' }
 const SIGNIN = { ar: 'تسجيل الدخول', en: 'Sign in' }
 const SIGNUP = { ar: 'إنشاء حساب', en: 'Create account' }
@@ -122,7 +122,7 @@ test.describe('public home — desktop 1440x900', () => {
     const { errors } = await openPublic(page)
     await expect(page.getByRole('tab', { name: 'دكتوراه أكاديمي' })).toBeVisible()
     await expect(page.locator('.estimator-total strong')).not.toHaveText('—')
-    for (const id of ['about', 'requirements', 'fees', 'steps', 'murshid', 'journals', 'consulting', 'contact']) await expect(page.locator(`#${id}`)).toHaveCount(1)
+    for (const id of ['about', 'requirements', 'fees', 'steps', 'murshid', 'journals', 'contact']) await expect(page.locator(`#${id}`)).toHaveCount(1)
     expect(errors).toEqual([])
   })
 })

@@ -68,7 +68,7 @@ export default function App() {
       setHash(next)
       if (next === '#signup') setMode('sign-up')
       if (next === '#login') setMode('sign-in')
-      if (next === '#login' || next === '#signup') window.scrollTo(0, 0)
+      if (next === '#login' || next === '#signup' || next === '#organizations') window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -336,6 +336,8 @@ export default function App() {
   }
 
   const showHome = !session && hash !== '#login' && hash !== '#signup'
+  // The consulting page for organizations: a separate audience from researchers.
+  const showOrganizations = showHome && hash === '#organizations'
 
   const header = (
       <header className="topbar">
@@ -349,6 +351,17 @@ export default function App() {
   )
 
   const footer = <footer className="page-footer"><span>CRDC</span><span>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</span><span>{t('نموذج أولي، وبياناتك محمية', 'Prototype · Your data is secure')}</span></footer>
+
+  if (showOrganizations) {
+    return (
+      <main className="page-shell" dir={dir}>
+        {header}
+        <PublicHome view="organizations" />
+        {footer}
+        <Suspense fallback={null}><AssistantWidget audience="all" /></Suspense>
+      </main>
+    )
+  }
 
   if (showHome) {
     return (

@@ -988,6 +988,83 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 [data-theme="dark"] .consulting-areas p,[data-theme="dark"] .consult-facts dd,[data-theme="dark"] .consult-need{color:#c4ced5}
 [data-theme="dark"] .consult-need{background:#16222b}
 [data-theme="dark"] .consult-filters button{background:#10181e;border-color:#1e2a34;color:#c4ced5}
+.consulting-optional{border:1px dashed var(--line);border-radius:14px;padding:8px 14px 14px;margin:0}
+.consulting-optional legend{font-size:12px;font-weight:600;color:#525c64;padding:0 6px}
+
+/* Consulting v2: two-step public form and compact admin card. */
+.consult-step{display:grid;gap:14px}
+.consult-step-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px}
+.consult-step-head .consulting-subhead{margin:0}
+.consult-step-count{font-size:12px;color:var(--muted)}
+.consult-step-bar{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.consult-step-bar span{height:4px;border-radius:2px;background:#d5dbe0}.consult-step-bar span.is-done{background:var(--navy)}
+.consult-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.consult-tile{min-height:48px;border:1px solid #d5dbe0;border-radius:12px;background:#ffffff;padding:10px 12px;font:inherit;font-size:13px;color:#28333c;text-align:start;cursor:pointer}
+.consult-tile[aria-pressed="true"]{border:1.5px solid var(--navy);background:#e6f1fb;color:#042c53;font-weight:700}
+.consult-tile.is-unsure{border-style:dashed;color:#525c64}
+.consult-tile:focus-visible,.consult-add-optional:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.consult-need-field{display:grid;gap:6px;font-size:12px;font-weight:600;color:#525c64}
+.consult-need-field textarea{border:1px solid #dde2e5;border-radius:10px;background:#ffffff;padding:10px 12px;color:#232f38;font:inherit;font-weight:400;resize:vertical}
+.consult-add-optional{justify-self:start;border:0;background:none;color:#0c447c;font:inherit;font-size:13px;padding:4px 0;cursor:pointer}
+.consult-actions{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.consult-card{gap:12px}
+.consult-meta{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.consult-status{display:grid;justify-items:end;gap:4px;white-space:nowrap}
+.consult-age{font-size:11px;color:var(--muted)}
+.consult-card.status-new .status-pill{background:#fff4e0;color:#7a4a00}
+.consult-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.consult-chips li{font-size:11px;background:#f1f5f7;color:#3d4a53;border-radius:99px;padding:4px 10px}
+.consult-card .consult-need{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-weight:400}
+.consult-contact{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.consult-action{display:grid;place-items:center;min-height:42px;border:1px solid #d5dbe0;border-radius:10px;font-size:13px;font-weight:700;color:var(--navy);text-decoration:none}
+.consult-action[aria-disabled="true"]{pointer-events:none;opacity:.5}
+.consult-contact-text{margin:-4px 0 0;font-size:11px;color:var(--muted);text-align:end;overflow-wrap:anywhere}
+.consult-update{border-top:1px solid var(--line);padding-top:10px}
+.consult-update summary{cursor:pointer;font-size:13px;font-weight:700;color:#0c447c}
+.consult-update .operation-form{margin-top:12px}
+[data-theme="dark"] .consult-tile{background:#10181e;border-color:#2c3a46;color:#e6ebef}
+[data-theme="dark"] .consult-tile[aria-pressed="true"]{background:#0c2a44;border-color:#85b7eb;color:#e6f1fb}
+[data-theme="dark"] .consult-need-field textarea{background:#10181e;border-color:#2c3a46;color:#e6ebef}
+[data-theme="dark"] .consult-chips li{background:#16222b;color:#c4ced5}
+[data-theme="dark"] .consult-action{border-color:#2c3a46;color:#b5d4f4}
+[data-theme="dark"] .consult-add-optional,[data-theme="dark"] .consult-update summary{color:#85b7eb}
+[data-theme="dark"] .consult-step-bar span{background:#2c3a46}[data-theme="dark"] .consult-step-bar span.is-done{background:#85b7eb}
+
+/* ---------------------------------------------------------------------
+   Public page design pass (Nov 2026)
+   --------------------------------------------------------------------- */
+/* Audience link: organizations get their own page, set apart from the researcher sections. */
+.public-nav .nav-audience{border:1px solid var(--navy);border-radius:99px;padding:6px 14px;font-weight:700;color:var(--navy)}
+.public-nav .nav-audience.is-current{background:var(--navy);color:#ffffff}
+[data-theme="dark"] .public-nav .nav-audience{border-color:#85b7eb;color:#b5d4f4}
+[data-theme="dark"] .public-nav .nav-audience.is-current{background:#85b7eb;color:#0b1a26}
+/* Home teaser pointing organizations to their page. */
+.org-teaser{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;margin:56px 0;padding:28px 32px;border:1px solid #d5dbe0;border-radius:20px;background:#ffffff}
+.org-teaser h2{margin:0 0 6px;font-size:22px;color:var(--navy)}
+.org-teaser p{margin:0;max-width:62ch;font-size:15px;line-height:1.9;color:#4a5560}
+[data-theme="dark"] .org-teaser{background:#10181e;border-color:#1e2a34}
+[data-theme="dark"] .org-teaser p{color:#c4ced5}
+/* Readability: Arabic body text below 14px is hard to read; supporting text no smaller than 13px. */
+.public-section-head p,.request-steps p,.journal-entry p,.consulting-areas p,.murshid-abilities li{font-size:15px}
+.journal-frequency,.estimator-field,.degree-check-copy small,.public-contact dt,.paper-running-head{font-size:13px}
+.estimator-result li small,.estimator-result .form-footnote,.murshid-try .form-footnote{font-size:12px}
+.degree-checklist .quiet-button{font-size:13px;font-weight:700;border:1px solid #ffffff66;border-radius:8px;padding:6px 12px}
+@media(max-width:760px){
+  /* Mobile hero: the header already shows the seal and the center's name, so the paper's running
+     head and the large seal are dropped and the headline and call to action reach the first screen. */
+  .paper-running-head,.paper-sheet .landing-seal{display:none}
+  .paper-body{padding-top:8px}
+  .org-teaser{padding:22px 20px;margin:40px 0}
+}
+@media(max-width:640px){
+  /* Morshed on phones: a smaller character and no greeting bubble, so nothing covers the page. */
+  .kb-greeting-motion{display:none !important}
+  .kb-char-pop{zoom:.58}
+  .kb-assistant-fab{font-size:.8rem !important;padding:.35rem .9rem !important}
+}
+.consult-jump{margin-top:18px;justify-self:start;width:auto}
+@media(max-width:980px){.public-nav{display:flex;margin-inline-start:auto}.public-nav a:not(.nav-audience){display:none}.public-nav .nav-audience{font-size:12px;padding:5px 11px}}
+.org-teaser .primary-button{text-decoration:none}
 
 /* ===== Public home: sidebar layout =====
    The grid puts the sidebar on the inline-start edge: right in Arabic, left in English.
