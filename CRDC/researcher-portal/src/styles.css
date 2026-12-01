@@ -1059,3 +1059,5 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 .public-layout[dir=rtl] .public-mobilebar{flex-direction:row-reverse}
 
 .public-layout[dir=rtl] .public-mobilebar{flex-direction:row-reverse}
+
+.public-layout[dir=ltr] .public-mobilebar{flex-direction:row-reverse}
