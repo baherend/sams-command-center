@@ -201,3 +201,22 @@ is needed.
   approval to send questions to an external API.
 - The calculator handles one service at a time. For a full degree package, use the calculator in the
   services guide page.
+
+## 10. Murshid database question routing (portal feature branch)
+
+The researcher portal can route a small set of live-data questions through
+`CRDC/researcher-portal/src/assistantData.ts` before the existing guide engine:
+
+- Researchers can ask for the status of their own latest service requests. The query is scoped by
+  the authenticated profile's researcher ID, and Supabase RLS remains the authorization boundary.
+- Staff can ask for their accessible work queue. The existing `crdc.staff_request_page` RPC is
+  used; it runs as the signed-in user and the database's role/assignment checks remain authoritative.
+- Murshid does not accept SQL from the user or generate SQL. These are fixed, typed query paths.
+- Only request titles and workflow status labels are shown in the chat. Payment receipts, national
+  IDs, personal contact details, private research files, and unrelated staff records are not exposed.
+- Other database questions are not automatically answered by this first increment; add each new
+  query only after defining its role policy, minimal fields, and tests.
+
+The portal widget receives the identity from the authenticated app state. Do not pass identity from
+chat text, and do not add a service-role key to the browser. Verify the portal build and RLS tests
+before deploying this feature.

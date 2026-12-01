@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "playwright test",
     "test:e2e": "playwright test",
-    "test:murshid": "node --experimental-strip-types --no-warnings scripts/murshid-eval.ts"
+    "test:murshid": "node --experimental-strip-types --no-warnings scripts/murshid-eval.ts",
+    "test:assistant-data": "node --experimental-strip-types --no-warnings scripts/assistant-data-test.ts"
   },
   "dependencies": {
     "@huggingface/tokenizers": "^0.2.0",
