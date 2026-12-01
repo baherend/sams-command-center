@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { UiError, friendlyErrorText, useSingleFlight, type LocalizedText } from './errors'
 const AnalyticsDashboard = lazy(() => import('./AnalyticsDashboard'))
 import { useI18n, pickName, type Lang } from './i18n'
+import { targetLabel, toItemTargets, type ItemTarget } from './serviceTarget'
 import AdminSearchSidebar from './AdminSearchSidebar'
 import CashierQueueView from './CashierQueueView'
 import ConsultationQueueView from './ConsultationQueueView'
@@ -70,6 +71,14 @@ function StaffNavIcon({ path }: { path: string }) {
   )
 }
 
+/** Service-time badge for an open item; nothing while it is within the warning time. */
+function TargetBadge({ days: target, en }: { days: ItemTarget | undefined; en: boolean }) {
+  const label = targetLabel(target, en)
+  if (!label || !target) return null
+  const detail = en ? `${Math.round(target.days)} center days` : `${Math.round(target.days)} يومًا لدى المركز`
+  return <small className={`target-badge is-${target.level}`} data-testid="target-badge" title={target.level === 'paused' ? (en ? 'Clock paused while the researcher acts' : 'العدّاد متوقف حتى يتصرف الباحث') : detail}>{label} · {detail}</small>
+}
+
 export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile; onSignOut: () => void }) {
   const { t, lang, dir, isEn } = useI18n()
   const [rows, setRows] = useState<SummaryRow[]>([])
@@ -112,6 +121,8 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
   const [requests, setRequests] = useState<QueueRequest[]>([])
   const [requesters, setRequesters] = useState<Map<string, Requester>>(new Map())
   const [items, setItems] = useState<RequestItem[]>([])
+  // Center days per open item (researcher waits excluded), for the 20/30-day badges.
+  const [centerDays, setCenterDays] = useState<Map<number, ItemTarget>>(new Map())
   const [statuses, setStatuses] = useState<RequestStatus[]>([])
   const [services, setServices] = useState<{ service_id: number; name_ar: string; name_en?: string | null }[]>([])
   const [staffMembers, setStaffMembers] = useState<StaffProfile[]>([])
@@ -213,6 +224,11 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
         if (itemResult.error || statusResult.error || staffResult.error || serviceResult.error) throw itemResult.error ?? statusResult.error ?? staffResult.error ?? serviceResult.error
         const itemRows = (itemResult.data ?? []) as RequestItem[]
         const itemIds = itemRows.map((item) => item.item_id)
+        // The badges are an aid: if this call fails, the queue still loads without them.
+        const centerResult = itemIds.length
+          ? await supabase.schema('crdc').rpc('get_item_center_days', { p_item_ids: itemIds })
+          : { data: [], error: null }
+        const centerRows = centerResult.error ? [] : centerResult.data ?? []
 
         let researcherRows: Requester[] = []
         if (isAdmin && view === 'requests' && requestRows.length) {
@@ -252,6 +268,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
         setRequests(requestRows.map((r) => ({ ...r, research_file_path: fileMap.get(r.request_id) ?? null, research_file_versions: versions.filter((v) => v.request_id === r.request_id) })))
         setPageHasMore(Boolean(fetchedRows[0]?.has_more))
         setItems(itemRows)
+        setCenterDays(toItemTargets(centerRows))
         setStatuses((statusResult.data ?? []) as RequestStatus[])
         setServices((serviceResult.data ?? []) as { service_id: number; name_ar: string; name_en?: string | null }[])
         setStaffMembers((staffResult.data ?? []) as StaffProfile[])
@@ -649,7 +666,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
                             {t('إصدار أمر الدفع', 'Issue Payment Order')}
                           </button>
                         </div>}
-                        <div className="admin-item-assignments">{requestItems.map((item) => { const service = serviceById.get(item.service_id); const serviceLabel = service ? pickName(service, lang) : t('خدمة', 'Service'); const itemStatus = statusById.get(item.status_id); const eligibleStaff = assignableStaff.filter((member) => roleMatchesService(member.role, item.service_id)); return (<div className="admin-item-assignment-row" key={item.item_id}><div className="admin-item-assignment-meta"><strong>{serviceLabel}</strong>{itemStatus && <small className="item-status-badge">{pickName(itemStatus, lang)}</small>}</div><label className="admin-item-assignment-field">{t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')}<select aria-label={t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')} value={item.assigned_staff_id ?? ''} disabled={busyRequest !== null} onChange={(event) => { const staffId = event.target.value; void singleFlight(() => assignItem(request, item, staffId)) }}><option value="">{t('اختر موظفًا نشطًا', 'Select an active staff member')}</option>{eligibleStaff.map((member) => <option value={member.staff_id} key={member.staff_id}>{staffName(member, lang)} · {ROLE_NAMES[member.role][lang]}{workloadText(member.staff_id)}</option>)}</select></label></div>) })}</div>
+                        <div className="admin-item-assignments">{requestItems.map((item) => { const service = serviceById.get(item.service_id); const serviceLabel = service ? pickName(service, lang) : t('خدمة', 'Service'); const itemStatus = statusById.get(item.status_id); const eligibleStaff = assignableStaff.filter((member) => roleMatchesService(member.role, item.service_id)); return (<div className="admin-item-assignment-row" key={item.item_id}><div className="admin-item-assignment-meta"><strong>{serviceLabel}</strong>{itemStatus && <small className="item-status-badge">{pickName(itemStatus, lang)}</small>}<TargetBadge days={centerDays.get(item.item_id)} en={lang === 'en'} /></div><label className="admin-item-assignment-field">{t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')}<select aria-label={t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')} value={item.assigned_staff_id ?? ''} disabled={busyRequest !== null} onChange={(event) => { const staffId = event.target.value; void singleFlight(() => assignItem(request, item, staffId)) }}><option value="">{t('اختر موظفًا نشطًا', 'Select an active staff member')}</option>{eligibleStaff.map((member) => <option value={member.staff_id} key={member.staff_id}>{staffName(member, lang)} · {ROLE_NAMES[member.role][lang]}{workloadText(member.staff_id)}</option>)}</select></label></div>) })}</div>
                         {busyRequest === request.request_id && <span className="assignment-saving">{t('جارٍ حفظ التعيين...', 'Saving assignment...')}</span>}
                       </div>
                     </article>
@@ -680,7 +697,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
                 const itemHistory = history.filter((row) => row.item_id === item.item_id)
                 if (!request) return null
                 return <article className="portal-card operational-item" data-testid="assigned-case" data-item-id={item.item_id} key={item.item_id}>
-                  <div className="admin-request-heading"><div><span className="request-type">{serviceLabel ? `${serviceLabel} · ` : ''}{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><h2>{request.work_title} <span className="request-number" dir="ltr">#{request.request_id}</span></h2>{revisedFileWaiting.has(item.item_id) && <span className="revised-badge" data-testid="revised-badge">{t('وصلت نسخة معدّلة جديدة من الباحث', 'New revised version from the researcher')}</span>}</div><span className="request-card-status">{current ? pickName(current, lang) : t('غير محدد', 'Unspecified')}</span><button type="button" className="quiet-button item-toggle" aria-expanded={expandedItemIds.has(item.item_id)} aria-controls={'item-body-' + item.item_id} onClick={() => setExpandedItemIds((prev) => { const next = new Set(prev); if (next.has(item.item_id)) next.delete(item.item_id); else next.add(item.item_id); return next })} aria-label={expandedItemIds.has(item.item_id) ? t('\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Hide details') : t('\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Show details')}></button></div>
+                  <div className="admin-request-heading"><div><span className="request-type">{serviceLabel ? `${serviceLabel} · ` : ''}{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><h2>{request.work_title} <span className="request-number" dir="ltr">#{request.request_id}</span></h2><TargetBadge days={centerDays.get(item.item_id)} en={lang === 'en'} />{revisedFileWaiting.has(item.item_id) && <span className="revised-badge" data-testid="revised-badge">{t('وصلت نسخة معدّلة جديدة من الباحث', 'New revised version from the researcher')}</span>}</div><span className="request-card-status">{current ? pickName(current, lang) : t('غير محدد', 'Unspecified')}</span><button type="button" className="quiet-button item-toggle" aria-expanded={expandedItemIds.has(item.item_id)} aria-controls={'item-body-' + item.item_id} onClick={() => setExpandedItemIds((prev) => { const next = new Set(prev); if (next.has(item.item_id)) next.delete(item.item_id); else next.add(item.item_id); return next })} aria-label={expandedItemIds.has(item.item_id) ? t('\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Hide details') : t('\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Show details')}></button></div>
                   <div id={'item-body-' + item.item_id} className="item-collapse" data-open={expandedItemIds.has(item.item_id) ? 'true' : 'false'} inert={!expandedItemIds.has(item.item_id)}>
                   <div className="item-collapse-inner">
                   <p className="operational-meta">{t('رقم الطلب', 'Request')} <span dir="ltr">#{request.request_id}</span> · {t('البند', 'Item')} <span dir="ltr">#{item.item_id}</span>{researchFileLinks(request)}</p>

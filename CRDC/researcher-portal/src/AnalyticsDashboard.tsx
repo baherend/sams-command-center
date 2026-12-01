@@ -118,6 +118,95 @@ function StageDurations({ rows }: { rows: StageRow[] }) {
   </>
 }
 
+type TargetService = { service_id: number; name_ar: string; name_en?: string | null; completed_count: number; on_time_rate: number | null; open_overdue_count: number }
+type WorkloadBalance = { role: string; staff_count: number; assigned_count: number; top_share: number | null; counts: number[] }
+type TargetSummary = {
+  target_days: number; warning_days: number; completed_count: number; on_time_count: number; on_time_rate: number | null
+  open_count: number; open_warning_count: number; open_overdue_count: number; open_paused_count: number
+  by_service: TargetService[]; workload_balance: WorkloadBalance[]
+}
+const normalizeTarget = (raw: unknown): TargetSummary | null => {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  return {
+    target_days: n(r.target_days), warning_days: n(r.warning_days),
+    completed_count: n(r.completed_count), on_time_count: n(r.on_time_count),
+    on_time_rate: r.on_time_rate == null ? null : n(r.on_time_rate),
+    open_count: n(r.open_count), open_warning_count: n(r.open_warning_count), open_overdue_count: n(r.open_overdue_count),
+    open_paused_count: n(r.open_paused_count),
+    workload_balance: list<WorkloadBalance>(r.workload_balance).map((w) => ({ ...w, staff_count: n(w.staff_count), assigned_count: n(w.assigned_count), top_share: w.top_share == null ? null : n(w.top_share), counts: Array.isArray(w.counts) ? w.counts.map(n) : [] })),
+    by_service: list<TargetService>(r.by_service).map((s) => ({ ...s, completed_count: n(s.completed_count), open_overdue_count: n(s.open_overdue_count), on_time_rate: s.on_time_rate == null ? null : n(s.on_time_rate) })),
+  }
+}
+
+const ROLE_LABEL: Record<string, { ar: string; en: string }> = {
+  reviewer: { ar: 'المراجعون', en: 'Reviewers' },
+  statistician: { ar: 'الإحصائيون', en: 'Statisticians' },
+  publication_reviewer: { ar: 'مراجعو النشر', en: 'Publication reviewers' },
+  language_reviewer: { ar: 'المدققون اللغويون', en: 'Language reviewers' },
+  plagiarism_officer: { ar: 'مسؤولو فحص الاقتباس', en: 'Plagiarism officers' },
+  digital_transformation_officer: { ar: 'مسؤولو التحول الرقمي', en: 'Digital transformation officers' },
+}
+
+// A role is flagged when its busiest member has at least twice the items of its least busy one.
+const isUnbalanced = (w: WorkloadBalance) => w.assigned_count >= 10 && w.counts.length >= 2 && w.counts[0] >= 2 * w.counts[w.counts.length - 1]
+
+// Below this many completed items a service's on-time rate is shown but not called out.
+const MIN_TARGET_SAMPLE = 10
+
+function TargetPanel({ t }: { t: TargetSummary }) {
+  const { lang, isEn } = useI18n()
+  const pct = (v: number | null) => v == null ? '—' : `${num.format(Math.round(v))}%`
+  const services = t.by_service.filter((s) => s.completed_count > 0 || s.open_overdue_count > 0)
+  const ranked = services.filter((s) => s.on_time_rate != null && s.completed_count >= MIN_TARGET_SAMPLE)
+  const worst = ranked.reduce<TargetService | null>((low, s) => (low === null || (s.on_time_rate ?? 100) < (low.on_time_rate ?? 100) ? s : low), null)
+  return <>
+    <p className="card-description">{isEn
+      ? `Target ${t.target_days} days, from the center's guide (services take 10 to 30 days). Time waiting on the researcher (payment and revisions) is not counted. Completed items follow the selected period; open items always count.`
+      : `الهدف ${num.format(t.target_days)} يومًا، من دليل المركز (مدة الخدمة من ${num.format(10)} إلى ${num.format(30)} يومًا). لا يُحتسب وقت انتظار الباحث (السداد والتعديلات). البنود المكتملة حسب الفترة المختارة، والبنود المفتوحة تُحسب دائمًا.`}</p>
+    <div className="target-figures">
+      <div className="target-figure is-main"><strong dir="ltr">{pct(t.on_time_rate)}</strong><span>{isEn ? `completed within ${t.target_days} days` : `اكتملت خلال ${num.format(t.target_days)} يومًا`}</span><small>{isEn ? `${num.format(t.on_time_count)} of ${num.format(t.completed_count)} items` : `${num.format(t.on_time_count)} من ${num.format(t.completed_count)} بندًا`}</small></div>
+      <div className="target-figure is-warning"><strong dir="ltr">{num.format(t.open_warning_count)}</strong><span>{isEn ? `open items past ${t.warning_days} days` : `بنود مفتوحة تجاوزت ${num.format(t.warning_days)} يومًا`}</span><small>{isEn ? 'Early warning' : 'إنذار مبكر'}</small></div>
+      <div className="target-figure is-overdue"><strong dir="ltr">{num.format(t.open_overdue_count)}</strong><span>{isEn ? `open items past ${t.target_days} days` : `بنود مفتوحة تجاوزت ${num.format(t.target_days)} يومًا`}</span><small>{isEn ? 'Late' : 'متأخرة'}</small></div>
+    </div>
+    {t.open_paused_count > 0 && <p className="card-description">{isEn
+      ? `${num.format(t.open_paused_count)} more open item(s) passed ${t.warning_days} days but are waiting on the researcher, so their clock is paused.`
+      : `و${num.format(t.open_paused_count)} بند مفتوح آخر تجاوز ${num.format(t.warning_days)} يومًا لكنه بانتظار الباحث، فالعدّاد متوقف.`}</p>}
+    {worst && (worst.on_time_rate ?? 100) < 100 && <ul className="stage-highlights">
+      <li>{isEn ? 'Least on time: ' : 'أقل خدمة التزامًا بالموعد: '}<strong>{pickName(worst, lang)}</strong>{isEn ? `, ${pct(worst.on_time_rate)} on time` : `، ${pct(worst.on_time_rate)} في الموعد`}</li>
+    </ul>}
+    <div className="analytics-table-wrap">
+      <table className="analytics-table target-table">
+        <thead><tr>
+          <th scope="col">{isEn ? 'Service' : 'الخدمة'}</th>
+          <th scope="col">{isEn ? 'Completed' : 'مكتملة'}</th>
+          <th scope="col">{isEn ? 'On time' : 'في الموعد'}</th>
+          <th scope="col">{isEn ? 'Late now' : 'متأخرة الآن'}</th>
+        </tr></thead>
+        <tbody>{services.map((s) => <tr key={s.service_id} className={s === worst ? 'is-slowest' : undefined}>
+          <th scope="row">{pickName(s, lang)}</th>
+          <td dir="ltr">{num.format(s.completed_count)}</td>
+          <td>{pct(s.on_time_rate)}{s.completed_count > 0 && s.completed_count < MIN_TARGET_SAMPLE && <small className="stage-small-sample">{isEn ? ' (small sample)' : ' (عينة صغيرة)'}</small>}</td>
+          <td dir="ltr">{num.format(s.open_overdue_count)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    {t.workload_balance.length > 0 && <div className="workload-balance">
+      <h3>{isEn ? 'How work is shared' : 'توزيع العمل'}</h3>
+      <ul className="stage-highlights">{t.workload_balance.map((w) => {
+        const role = ROLE_LABEL[w.role]?.[isEn ? 'en' : 'ar'] ?? w.role
+        const share = w.top_share == null ? '—' : `${num.format(Math.round(w.top_share))}%`
+        return <li key={w.role} className={isUnbalanced(w) ? 'is-unbalanced' : undefined}>
+          {isEn
+            ? <>{role} ({num.format(w.staff_count)}): the busiest member holds <strong>{share}</strong> of {num.format(w.assigned_count)} assigned items{isUnbalanced(w) ? `, ${(Math.round(w.counts[0] / Math.max(1, w.counts[w.counts.length - 1]) * 10) / 10)}× the least busy` : ''}.</>
+            : <>{role} ({num.format(w.staff_count)}): أكثر موظف لديه <strong>{share}</strong> من {num.format(w.assigned_count)} بندًا مُسندًا{isUnbalanced(w) ? `، أي ${num.format(Math.round(w.counts[0] / Math.max(1, w.counts[w.counts.length - 1]) * 10) / 10)} أضعاف أقل موظف` : ''}.</>}
+        </li>
+      })}</ul>
+      <p className="card-description">{isEn ? 'Counts only, without names; items assigned in the selected period.' : 'أعداد فقط بلا أسماء، للبنود المُسندة في الفترة المختارة.'}</p>
+    </div>}
+  </>
+}
+
 type Dashboard = {
   kpis: Kpis; by_service: ServiceRow[]; by_status: StatusRow[]; monthly_trend: TrendRow[]
   applicant_mix: { egyptian_requests: number; foreign_requests: number }
@@ -278,6 +367,7 @@ export default function AnalyticsDashboard() {
   const [days, setDays] = useState<Days>(null)
   const [data, setData] = useState<Dashboard | null>(null)
   const [stages, setStages] = useState<StageRow[] | null>(null)
+  const [target, setTarget] = useState<TargetSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<LocalizedText | null>(null)
   const [reload, setReload] = useState(0)
@@ -289,9 +379,10 @@ export default function AnalyticsDashboard() {
     void (async () => {
       try {
         if (!supabase) throw new UiError('الخدمة غير متاحة حاليًا. يُرجى المحاولة بعد قليل.', 'Service is currently unavailable. Please try again shortly.')
-        const [dashboard, stageResult] = await Promise.all([
+        const [dashboard, stageResult, targetResult] = await Promise.all([
           supabase.schema('crdc').rpc('get_analytics_dashboard', { p_days: days }),
           supabase.schema('crdc').rpc('get_stage_durations', { p_days: days }),
+          supabase.schema('crdc').rpc('get_service_target_summary', { p_days: days }),
         ])
         if (dashboard.error) throw dashboard.error
         const parsed = normalize(dashboard.data)
@@ -299,6 +390,7 @@ export default function AnalyticsDashboard() {
           setData(parsed)
           // Stage times are an extra panel: if they fail, the rest of the dashboard still shows.
           setStages(stageResult.error ? null : normalizeStages(stageResult.data))
+          setTarget(targetResult.error ? null : normalizeTarget(targetResult.data))
         }
       } catch (loadError) {
         if (alive) { setData(null); setError(friendlyErrorText(loadError)) }
@@ -345,6 +437,11 @@ export default function AnalyticsDashboard() {
           </div>
 
           <div className="analytics-grid">
+            {target && <section className="portal-card wide" aria-labelledby="an-target" data-testid="service-target">
+              <div className="staff-section-heading"><div><span className="eyebrow">{isEn ? 'Service time' : 'مدة الخدمة'}</span><h2 id="an-target">{isEn ? 'Meeting the 30-Day Target' : 'الالتزام بهدف الـ 30 يومًا'}</h2></div></div>
+              <TargetPanel t={target} />
+            </section>}
+
             <section className="portal-card wide" aria-labelledby="an-service">
               <div className="staff-section-heading"><div><span className="eyebrow">{isEn ? 'By Service' : 'حسب الخدمة'}</span><h2 id="an-service">{isEn ? 'Items & Verified Revenue per Service' : 'البنود والإيراد الموثّق لكل خدمة'}</h2></div></div>
               <BarList
