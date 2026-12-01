@@ -39,3 +39,9 @@ CRDC/chatbot/logs/
 .claude/skills/
 .agents/
 agent/
+
+.claude/
+skills-lock.json
+
+.claude/
+skills-lock.json

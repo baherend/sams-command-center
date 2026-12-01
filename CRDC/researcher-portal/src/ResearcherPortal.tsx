@@ -474,13 +474,15 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
   }
 
   return (
-    <main className="page-shell researcher-shell" dir={dir}>
-      <header className="topbar">
-        <a className="brand" href="#home" aria-label={t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}>
-          <span className="brand-mark">{isEn ? 'C' : 'م'}</span><span><strong>{isEn ? 'Consultation, Research' : 'مركز الاستشارات'}</strong><small>{isEn ? '& Development Center · SAMS' : 'والبحوث والتطوير · أكاديمية السادات'}</small></span>
+    <>
+      <header className="public-mobilebar researcher-mobilebar" dir={dir}>
+        <a className="public-mobilebar-brand" href="#home" aria-label={t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}>
+          <img className="brand-seal" src="/brand/crdc-seal-96.webp" width={36} height={36} alt="" />
+          <strong>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</strong>
         </a>
         <div className="researcher-top-actions"><span className="welcome-name">{isEn ? 'Welcome,' : 'أهلًا،'} {profile.full_name}</span><button className="quiet-button" onClick={onSignOut}>{isEn ? 'Sign Out' : 'تسجيل الخروج'}</button></div>
       </header>
+      <main className="page-shell researcher-shell" dir={dir}>
 
       <nav className="researcher-nav" aria-label={t('التنقل في حساب الباحث', 'Researcher portal navigation')}>
         {navItems.map((item) => <button key={item.id} className={view === item.id ? 'active' : ''} aria-current={view === item.id ? 'page' : undefined} onClick={() => chooseView(item.id)}>{item.label}{item.id === 'requests' && actionCount > 0 && <span className="nav-badge" aria-label={isEn ? `${actionCount} need your action` : `${formatCount(actionCount, lang)} بحاجة إلى إجراء منك`}>{formatCount(actionCount, lang)}</span>}</button>)}
@@ -584,6 +586,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
 
       <footer className="page-footer"><span>CRDC</span><span>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</span><span>{t('نموذج أولي، وبياناتك محمية', 'Prototype · Your data is secure')}</span></footer>
     </main>
+    </>
   )
 }
 

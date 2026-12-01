@@ -1059,3 +1059,12 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 
 .public-mobilebar{justify-content:flex-start}
 .public-menu-button{order:-1}
+
+.researcher-mobilebar{justify-content:space-between}
+.researcher-mobilebar .public-mobilebar-brand{color:inherit;text-decoration:none}
+
+/* Unified shell: one ground for top bar and drawer, soft edges instead of hard lines */
+.public-mobilebar{background:rgba(245,247,249,.9);border-bottom:0}
+[data-theme="dark"] .public-mobilebar{background:rgba(11,16,20,.9)}
+.public-sidebar{background:#f5f7f9;border-inline-end:0;border-start-end-radius:20px;border-end-end-radius:20px}
+@media(prefers-reduced-motion:reduce){.public-sidebar,.public-backdrop{transition:none}}
