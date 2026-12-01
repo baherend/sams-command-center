@@ -394,8 +394,10 @@ export default function App() {
   }
 
   return (
-    <main className="page-shell" dir={dir}>
-      {header}
+    <div className="public-layout" dir={dir}>
+      {!session && <PublicSidebar />}
+      <main className="page-shell public-main" dir={dir}>
+      {session && header}
       <section className="hero" id="home">
         <div className="hero-copy">
           <h1>{t('من التحكيم والنشر حتى إفادة المناقشة', 'From peer review and publishing to your defense certificate')}</h1>
@@ -466,7 +468,8 @@ export default function App() {
       </section>
 
       {footer}
-    </main>
+    </main>{footer}
+    </div>
   )
 }
 
