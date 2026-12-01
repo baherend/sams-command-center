@@ -33,3 +33,15 @@ __pycache__/
 CRDC/chatbot/models/
 CRDC/chatbot/index/
 CRDC/chatbot/logs/
+.vercel
+
+# AI-agent skills: installed per developer from skills-lock.json (not committed)
+.claude/skills/
+.agents/
+agent/
+
+.claude/
+skills-lock.json
+
+.claude/
+skills-lock.json

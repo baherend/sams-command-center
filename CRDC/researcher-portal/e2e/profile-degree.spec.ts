@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 
 const url = process.env.SUPABASE_URL!
@@ -32,6 +32,8 @@ test('saved academic degree is shown in the profile form after save and after re
   await page.locator('input[name="email"]').fill(email)
   await page.locator('input[name="password"]').fill(password)
   await page.locator('.form-card form button.primary-button').click()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
+  await page.locator('.public-menu-button').click()
   await page.getByRole('button', { name: '\u0645\u0644\u0641\u064a \u0627\u0644\u0634\u062e\u0635\u064a' }).click()
 
   const select = page.locator('select[name="degree_id"]')
@@ -41,6 +43,9 @@ test('saved academic degree is shown in the profile form after save and after re
   await expect(page.getByRole('status')).toContainText('\u062a\u0645 \u062a\u062d\u062f\u064a\u062b \u0628\u064a\u0627\u0646\u0627\u062a\u0643 \u0627\u0644\u0634\u062e\u0635\u064a\u0629')
 
   await page.reload()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
+  await page.locator('.public-menu-button').click()
   await page.getByRole('button', { name: '\u0645\u0644\u0641\u064a \u0627\u0644\u0634\u062e\u0635\u064a' }).click()
   await expect(page.locator('select[name="degree_id"]')).toHaveValue('4')
 })
+

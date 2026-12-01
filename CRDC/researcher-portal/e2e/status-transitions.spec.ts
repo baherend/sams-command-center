@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
@@ -44,7 +44,9 @@ test('the status menu offers only the transitions the database allows from the c
   await page.locator('input[name="password"]').fill(password)
   await page.locator('.form-card form button.primary-button').click()
   const nav = page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
-  await expect(nav).toBeVisible()
+  await expect(page.locator('.public-menu-button')).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
+  await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: 'الطلبات المسندة إليّ' }).click()
 
   const revisions = page.locator(`[data-testid="assigned-case"][data-item-id="${revisionsItem.item_id}"]`)
@@ -65,3 +67,5 @@ test('the status menu offers only the transitions the database allows from the c
   await expect(page.getByRole('status')).toContainText('تم تحديث حالة البند')
   await expect.poll(() => offered(revisions)).toEqual(['COMPLETED', 'REVISIONS'])
 })
+
+

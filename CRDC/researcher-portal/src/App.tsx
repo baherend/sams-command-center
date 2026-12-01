@@ -7,6 +7,7 @@ import ResearcherPortal from './ResearcherPortal'
 const StaffConsole = lazy(() => import('./StaffConsole'))
 const AssistantWidget = lazy(() => import('./AssistantWidget'))
 import PublicHome from './PublicHome'
+import PublicSidebar from './PublicSidebar'
 import { friendlyErrorText, useSingleFlight, type LocalizedText } from './errors'
 import { useI18n, pickName } from './i18n'
 
@@ -317,10 +318,10 @@ export default function App() {
   if (recoveryMode) return <main className="setup-screen" dir={dir}><div className="setup-card"><span className="eyebrow">{t('تأمين الحساب', 'Account Security')}</span><h1>{t('تعيين كلمة مرور جديدة', 'Set a New Password')}</h1><form className="form-stack" onSubmit={handleNewPassword}><label>{t('كلمة المرور الجديدة', 'New Password')}<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>{error && <p role="alert" className="message error">{error[lang]}</p>}<button className="primary-button" disabled={busy}>{busy ? t('لحظة واحدة...', 'One moment...') : t('حفظ كلمة المرور', 'Save Password')}</button></form></div></main>
 
   if (session && profile) {
-    return (<><ResearcherPortal profile={profile} onSignOut={signOut} onProfileUpdated={setProfile} /><Suspense fallback={null}><AssistantWidget audience={profile.applicant_type === 'foreign' ? 'expat' : 'egyptian'} /></Suspense></>)
+    return (<><ResearcherPortal profile={profile} onSignOut={signOut} onProfileUpdated={setProfile} /><Suspense fallback={null}><AssistantWidget audience={profile.applicant_type === 'foreign' ? 'expat' : 'egyptian'} identity={{ kind: 'researcher', researcherId: profile.researcher_id }} /></Suspense></>)
   }
 
-  if (session && staff) return (<><Suspense fallback={<div className="loading" aria-busy="true"><span className="spinner" /> {t('جارٍ تحميل لوحة الموظفين...', 'Loading staff console...')}</div>}><StaffConsole staff={staff} onSignOut={signOut} /></Suspense><Suspense fallback={null}><AssistantWidget audience="staff" /></Suspense></>)
+  if (session && staff) return (<><Suspense fallback={<div className="loading" aria-busy="true"><span className="spinner" /> {t('جارٍ تحميل لوحة الموظفين...', 'Loading staff console...')}</div>}><StaffConsole staff={staff} onSignOut={signOut} /></Suspense><Suspense fallback={null}><AssistantWidget audience="staff" identity={{ kind: 'staff', role: staff.role, staffId: staff.staff_id }} /></Suspense></>)
 
   if (session && inactiveStaff) {
     return <main className="setup-screen" dir={dir}><div className="setup-card"><span className="brand-mark">{isEn ? 'C' : 'م'}</span><span className="eyebrow">{t('حساب موظف', 'Staff Account')}</span><h1>{t('الحساب غير مفعّل', 'Account Inactive')}</h1><p>{t('حساب الموظف هذا موقوف حاليًا. يُرجى التواصل مع إدارة المركز لتفعيله.', 'This staff account is currently inactive. Contact center administration to activate it.')}</p><button className="primary-button" onClick={signOut}>{t('تسجيل الخروج', 'Sign Out')}</button></div></main>
@@ -344,26 +345,6 @@ export default function App() {
           <img className="brand-seal" src="/brand/crdc-seal-96.webp" width={48} height={48} alt="" />
           <span><strong>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</strong><small>{t('أكاديمية السادات للعلوم الإدارية', 'Sadat Academy for Management Sciences')}</small></span>
         </a>
-        {showHome && (
-          <nav className="public-nav" aria-label={t('أقسام الصفحة', 'Page sections')}>
-            {showOrganizations ? (
-              <a href="#">{t('خدمات الباحثين', 'Researcher services')}</a>
-            ) : (<>
-              <a href="#requirements">{t('المتطلبات', 'Requirements')}</a>
-              <a href="#fees">{t('الرسوم', 'Fees')}</a>
-              <a href="#steps">{t('الخطوات', 'Steps')}</a>
-              <a href="#journals">{t('المجلات', 'Journals')}</a>
-              <a href="#about">{t('عن المركز', 'About')}</a>
-            </>)}
-            <a className={`nav-audience${showOrganizations ? ' is-current' : ''}`} href="#organizations" aria-current={showOrganizations ? 'page' : undefined}>{t('للمؤسسات', 'For organizations')}</a>
-          </nav>
-        )}
-        {showHome && (
-          <div className="header-actions">
-            <a className="header-login" href="#login">{t('تسجيل الدخول', 'Sign in')}</a>
-            <a className="header-signup" href="#signup">{t('إنشاء حساب', 'Create account')}</a>
-          </div>
-        )}
         <img className="academy-logo" src="/brand/sams-logo-192.jpg" width={44} height={44} alt={t('شعار أكاديمية السادات للعلوم الإدارية', 'Sadat Academy for Management Sciences logo')} />
         {session && <button className="quiet-button" onClick={signOut}>{t('تسجيل الخروج', 'Sign Out')}</button>}
       </header>
@@ -384,8 +365,9 @@ export default function App() {
 
   if (showHome) {
     return (
-      <main className="page-shell" dir={dir}>
-        {header}
+      <div className="public-layout" dir={dir}>
+      <PublicSidebar />
+      <main className="page-shell public-main" dir={dir}>
         <section className="landing-hero" id="home">
           <article className="paper-sheet" aria-labelledby="landing-title">
             <header className="paper-running-head">
@@ -420,12 +402,15 @@ export default function App() {
         {footer}
         <Suspense fallback={null}><AssistantWidget audience="all" /></Suspense>
       </main>
+      </div>
     )
   }
 
   return (
-    <main className="page-shell" dir={dir}>
-      {header}
+    <div className="public-layout" dir={dir}>
+      {!session && <PublicSidebar />}
+      <main className="page-shell public-main" dir={dir}>
+      {session && header}
       <section className="hero" id="home">
         <div className="hero-copy">
           <h1>{t('من التحكيم والنشر حتى إفادة المناقشة', 'From peer review and publishing to your defense certificate')}</h1>
@@ -496,7 +481,8 @@ export default function App() {
       </section>
 
       {footer}
-    </main>
+    </main>{footer}
+    </div>
   )
 }
 

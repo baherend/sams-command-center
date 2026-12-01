@@ -12,6 +12,8 @@ on:
       - "CRDC/researcher-portal/src/murshid/**"
       - "CRDC/researcher-portal/public/murshid/**"
       - "CRDC/researcher-portal/scripts/murshid-eval.ts"
+      - "CRDC/researcher-portal/scripts/assistant-data-test.ts"
+      - "CRDC/researcher-portal/src/assistantData.ts"
       - "CRDC/researcher-portal/package-lock.json"
       - "supabase/migrations/**"
       - ".github/workflows/crdc-murshid-eval.yml"
@@ -22,6 +24,8 @@ on:
       - "CRDC/researcher-portal/src/murshid/**"
       - "CRDC/researcher-portal/public/murshid/**"
       - "CRDC/researcher-portal/scripts/murshid-eval.ts"
+      - "CRDC/researcher-portal/scripts/assistant-data-test.ts"
+      - "CRDC/researcher-portal/src/assistantData.ts"
       - "CRDC/researcher-portal/package-lock.json"
       - "supabase/migrations/**"
       - ".github/workflows/crdc-murshid-eval.yml"
@@ -57,6 +61,8 @@ jobs:
           cache: npm
           cache-dependency-path: CRDC/researcher-portal/package-lock.json
       - run: npm ci
+        working-directory: CRDC/researcher-portal
+      - run: npm run test:assistant-data
         working-directory: CRDC/researcher-portal
       - run: npm run test:murshid -- --check
         working-directory: CRDC/researcher-portal

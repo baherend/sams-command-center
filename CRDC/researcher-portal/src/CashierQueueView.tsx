@@ -172,7 +172,7 @@ export default function CashierQueueView({ isAdmin, isCashier, statusById, onSta
 
   return (
           <>
-            <div className="portal-heading"><span className="eyebrow">{t('الخزينة', 'Cashier')}</span><h1>{isEn ? 'Review Payment Receipts' : 'مراجعة إيصالات السداد'}</h1><p>راجع المبلغ والإيصال والخدمات المشمولة قبل اعتماد السداد أو طلب إعادة الإرسال.</p></div>
+            <div className="portal-heading"><span className="eyebrow">{t('الخزينة', 'Cashier')}</span><h1>{isEn ? 'Review Payment Receipts' : 'مراجعة إيصالات السداد'}</h1><p>{t('راجع المبلغ والإيصال والخدمات المشمولة قبل اعتماد السداد أو طلب إعادة الإرسال.', 'Review the amount, receipt, and included services before approving the payment or requesting a resubmission.')}</p></div>
             {notice && <p className="message success" role="status">{notice[lang]}</p>}
             {error && <p className="message error" role="alert">{error[lang]}</p>}
             {cashierLoading ? <div className="portal-card loading"><span className="spinner" /> {t('جارٍ تحميل الإيصالات...', 'Loading receipts...')}</div> : cashierRows.length ? <div className="request-list cashier-receipt-list">

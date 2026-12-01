@@ -13,8 +13,10 @@ test('an organization requests a consultation without an account and an admin fo
 
   // Visitor, signed out, on the public home.
   await page.goto('/')
-  // Organizations have their own page, reached from the home teaser and the header.
+  // Organizations have their own page, reached from the home teaser and the sidebar.
   await expect(page.getByRole('heading', { name: 'هل تمثّل جهة أو مؤسسة؟' })).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
+  await page.locator('.public-menu-button').click()
   await page.getByRole('navigation', { name: 'أقسام الصفحة' }).getByRole('link', { name: 'للمؤسسات' }).click()
   await expect(page).toHaveURL(/#organizations$/)
   await expect(page.getByRole('heading', { name: 'ما المطلوب قبل مناقشة رسالتك؟' })).toHaveCount(0)
@@ -60,6 +62,8 @@ test('an organization requests a consultation without an account and an admin fo
   await page.locator('input[name="password"]').fill(password)
   await page.locator('.form-card form button.primary-button').click()
   const staffNav = page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
+  await page.locator('.public-menu-button').click()
   // The tab shows how many requests are still new, before the admin opens it.
   await expect(staffNav.getByTestId('new-consultations')).toBeVisible()
   await staffNav.getByRole('button', { name: /طلبات الاستشارات/ }).click()
@@ -80,3 +84,5 @@ test('an organization requests a consultation without an account and an admin fo
   if (updatedError) throw updatedError
   expect(updated).toEqual({ status: 'contacted', staff_notes: 'تم الاتصال وتحديد موعد.' })
 })
+
+
