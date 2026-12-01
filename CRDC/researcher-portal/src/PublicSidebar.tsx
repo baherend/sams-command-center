@@ -53,7 +53,7 @@ export default function PublicSidebar() {
         const el = document.getElementById(id)
         if (el && el.getBoundingClientRect().top <= line) next = id
       }
-      setCurrent(atBottom ? 'contact' : next)
+      setCurrent(!document.getElementById('about') ? null : atBottom ? 'contact' : next)
     }
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(update) }
     update()
@@ -64,6 +64,30 @@ export default function PublicSidebar() {
       window.removeEventListener('resize', onScroll)
       if (frame) cancelAnimationFrame(frame)
     }
+  }, [])
+
+  // Coming from another page (sign in / sign up) with a section hash: the sections are not in the page yet
+  // when the hash changes, so wait for them and then scroll to the one that was chosen.
+  useEffect(() => {
+    let timer = 0
+    const goTo = () => {
+      window.clearTimeout(timer)
+      const id = window.location.hash.slice(1)
+      if (!(SECTIONS as readonly string[]).includes(id)) return
+      let tries = 0
+      const attempt = () => {
+        const el = document.getElementById(id)
+        if (el) {
+          el.scrollIntoView({ block: 'start' })
+          if (tries > 0) timer = window.setTimeout(() => { if (window.location.hash.slice(1) === id) el.scrollIntoView({ block: 'start' }) }, 500)
+          return
+        }
+        if (++tries < 40) timer = window.setTimeout(attempt, 100)
+      }
+      attempt()
+    }
+    window.addEventListener('hashchange', goTo)
+    return () => { window.removeEventListener('hashchange', goTo); window.clearTimeout(timer) }
   }, [])
 
   // Drawer behaviour (only matters below 1024px): focus moves in, Escape closes and gives focus
