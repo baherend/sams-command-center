@@ -13,6 +13,7 @@ test('an organization requests a consultation without an account and an admin fo
 
   // Visitor, signed out, on the public home.
   await page.goto('/')
+  await page.locator('.public-menu-button').click()
   await page.getByRole('navigation', { name: 'أقسام الصفحة' }).getByRole('link', { name: 'الاستشارات' }).click()
   const section = page.locator('#consulting')
   await expect(section.getByRole('heading', { name: 'استشارات للمؤسسات' })).toBeVisible()
