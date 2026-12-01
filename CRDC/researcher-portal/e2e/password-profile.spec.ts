@@ -46,6 +46,7 @@ test('researcher requests password reset and completes PASSWORD_RECOVERY', async
 
   await page.getByRole('button', { name: 'تسجيل الخروج' }).click()
   // Signing out returns to the public home; sign in again from its header link.
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await page.getByRole('link', { name: 'تسجيل الدخول' }).click()
   await page.locator('input[name="email"]').fill(email)
@@ -62,6 +63,7 @@ test('researcher can edit allowed profile fields while identity fields stay read
   await page.locator('input[name="password"]').fill(password)
   await page.locator('.form-card form button.primary-button').click()
   await expect(page.locator('.public-menu-button')).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await page.getByRole('button', { name: 'ملفي الشخصي' }).click()
   await expect(page.getByRole('heading', { name: 'تعديل البيانات الشخصية' })).toBeVisible()
@@ -76,4 +78,5 @@ test('researcher can edit allowed profile fields while identity fields stay read
   await expect(page.getByRole('status')).toContainText('تم تحديث بياناتك الشخصية')
   await expect(page.getByRole('heading', { name: 'باحث تم تحديث بياناته' })).toBeVisible()
 })
+
 

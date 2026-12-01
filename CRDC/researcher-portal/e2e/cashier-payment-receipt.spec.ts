@@ -77,6 +77,7 @@ test('researcher uploads a receipt and cashier approval records PAID', async ({ 
     if (error) throw error
   }
 
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await page.getByRole('navigation', { name: 'التنقل في حساب الباحث' }).getByRole('button', { name: 'طلباتي' }).click()
   await page.getByRole('button').filter({ hasText: requestTitle }).click()
@@ -115,4 +116,5 @@ test('researcher uploads a receipt and cashier approval records PAID', async ({ 
   expect(finalPayment.receipt_status).toBe('verified')
   expect(finalPayment.verified_at).toBeTruthy()
 })
+
 

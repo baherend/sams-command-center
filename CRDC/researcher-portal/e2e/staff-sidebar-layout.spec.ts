@@ -89,7 +89,7 @@ test.describe('StaffConsole unified sidebar & responsive layout (offline-safe)',
 
     await toggle.click()
     await expect(sidebar).toBeVisible()
-    await expect(sidebar.locator('.sidebar-user-meta')).toContainText('باهر مدير النظام')
+    await expect(page.locator('.staff-top-actions')).toContainText('باهر مدير النظام')
 
     const nav = sidebar.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
     await nav.getByRole('button', { name: 'مراجعة إيصالات السداد' }).click()
@@ -113,3 +113,5 @@ test.describe('StaffConsole unified sidebar & responsive layout (offline-safe)',
     })
   }
 })
+
+

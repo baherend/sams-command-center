@@ -69,6 +69,7 @@ test('a research file is stored privately and only the assigned reviewer can ope
   await page.locator('.form-card form button.primary-button').click()
   const nav = page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
   await expect(page.locator('.public-menu-button')).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: 'الطلبات المسندة إليّ' }).click()
   const card = page.locator('[data-testid="assigned-case"]').filter({ hasText: requestTitle }).first()
@@ -81,5 +82,6 @@ test('a research file is stored privately and only the assigned reviewer can ope
   const download = await fetch(href!)
   expect(download.ok).toBe(true)
 })
+
 
 

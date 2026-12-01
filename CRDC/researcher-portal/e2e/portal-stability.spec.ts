@@ -98,3 +98,4 @@ test('L2/L1: submitting a request twice quickly sends one request, and amounts a
   await expect(page.locator('.item-facts strong span[dir="ltr"]').first()).toContainText('EGP')
 })
 
+

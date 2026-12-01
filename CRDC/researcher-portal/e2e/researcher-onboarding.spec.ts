@@ -104,6 +104,7 @@ test('researchers can register, create and track a request, and only see their o
   await expect(page.getByRole('heading', { name: 'تفاصيل الطلب' })).toBeVisible()
   await expect(page.getByText(requestTitle, { exact: true })).toBeVisible()
   await expect(page.getByText('تدقيق لغوي عربي', { exact: true })).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await page.getByRole('navigation', { name: 'التنقل في حساب الباحث' }).getByRole('button', { name: 'طلباتي' }).click()
   const requestCard = page.getByRole('button').filter({ hasText: requestTitle })
@@ -112,6 +113,7 @@ test('researchers can register, create and track a request, and only see their o
   await expect(page.getByRole('heading', { name: 'تفاصيل الطلب' })).toBeVisible()
   await expect(page.getByText(requestTitle, { exact: true })).toBeVisible()
 
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await page.getByRole('navigation', { name: 'التنقل في حساب الباحث' }).getByRole('button', { name: 'كتالوج الخدمات وتقديم طلب جديد' }).click()
   await page.locator('input[name="work_title"]').fill(`Playwright no-page-count ${runId}`)
@@ -130,4 +132,5 @@ test('researchers can register, create and track a request, and only see their o
   expect(await visibleRequestTitles(egyptianEmail)).toContain(requestTitle)
   expect(await visibleRequestTitles(foreignEmail)).not.toContain(requestTitle)
 })
+
 

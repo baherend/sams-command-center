@@ -51,6 +51,7 @@ test('item cards start collapsed, stay open until their own arrow closes them, a
   await page.locator('.form-card form button.primary-button').click()
   const nav = page.getByRole('navigation', { name: navName })
   await expect(page.locator('.public-menu-button')).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: assignedTab }).click()
 
@@ -84,10 +85,12 @@ test('item cards start collapsed, stay open until their own arrow closes them, a
   await expect(second.getByLabel(statusLabel)).toBeVisible()
 
   await page.reload()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: assignedTab }).click()
   await expect(page.locator('[data-testid="assigned-case"]')).toHaveCount(2)
   await expectState(first, false)
   await expectState(second, false)
 })
+
 

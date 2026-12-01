@@ -58,6 +58,7 @@ test('during revisions the researcher sends a revised file and the assigned revi
   if (updateError) throw updateError
 
   // The card asks the researcher to act, and My Requests carries a count.
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await researcherNav.getByRole('button', { name: 'طلباتي' }).click()
   const card = page.locator('.request-card').filter({ hasText: requestTitle })
@@ -88,7 +89,9 @@ test('during revisions the researcher sends a revised file and the assigned revi
   await page.locator('input[name="password"]').fill(password)
   await page.locator('.form-card form button.primary-button').click()
   const staffNav = page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
-  await expect(staffNav).toBeVisible()
+  await page.locator('#staff-sidebar').waitFor({ state: 'attached' })
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
+  await page.locator('.public-menu-button').click()
   await staffNav.getByRole('button', { name: 'الطلبات المسندة إليّ' }).click()
   const staffCard = page.locator('[data-testid="assigned-case"]').filter({ hasText: requestTitle }).first()
   // The reviewer is told a new version arrived, without opening the card.
@@ -101,4 +104,5 @@ test('during revisions the researcher sends a revised file and the assigned revi
   const download = await fetch((await link.getAttribute('href'))!)
   expect(download.ok).toBe(true)
 })
+
 

@@ -130,6 +130,7 @@ test('active viewer lands on the analytics dashboard, keeps the overview tab, an
   await expect(page.getByText('مشاهد', { exact: true })).toBeVisible()
   await expectAnalyticsDashboard(page, await (await firstResponse).json())
 
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: 'نظرة عامة وإحصائيات', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'نظرة عامة وإحصائيات' })).toBeVisible()
@@ -160,6 +161,7 @@ test('admin opens the analytics tab from the overview and sees the same aggregat
   await expect(page.getByRole('heading', { name: 'نظرة عامة وإحصائيات' })).toBeVisible()
 
   const firstResponse = page.waitForResponse(isAnalyticsCall)
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: 'الإحصائيات والمؤشرات', exact: true }).click()
   await expectAnalyticsDashboard(page, await (await firstResponse).json())
@@ -189,6 +191,7 @@ test('admin paginates synthetic requests and assignments persist across pages', 
   await page.locator('.form-card form button.primary-button').click()
   const staffNav = page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
   await expect(page.locator('.public-menu-button')).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await staffNav.getByRole('button', { name: 'إدارة الطلبات والتعيينات' }).click()
   await expect(page.getByRole('heading', { name: 'إدارة الطلبات والتعيينات' })).toBeVisible()
@@ -219,6 +222,7 @@ test('admin paginates synthetic requests and assignments persist across pages', 
   await expect(requestRow.locator('.assigned-staff-names')).toContainText('مراجع اختبار')
 
   await page.reload()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' }).getByRole('button', { name: 'إدارة الطلبات والتعيينات' }).click()
   const refreshedRow = page.locator(`[data-testid="admin-request-row"][data-request-id="${requestId}"]`)
@@ -246,9 +250,11 @@ test('publication issue options follow the journal selected in the editor', asyn
   await page.locator('.form-card form button.primary-button').click()
   const nav = page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
   await expect(page.locator('.public-menu-button')).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: 'إدارة الطلبات والتعيينات' }).click()
   await page.getByLabel('التصفية حسب نوع العمل').selectOption('paper')
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: 'كل الطلبات والبنود' }).click()
 
@@ -300,6 +306,7 @@ test('assigned reviewer updates a case and cannot see another reviewer case', as
   await page.locator('.form-card form button.primary-button').click()
   const nav = page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
   await expect(page.locator('.public-menu-button')).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: 'الطلبات المسندة إليّ' }).click()
   const assigned = page.locator(`[data-testid="assigned-case"][data-item-id="${fixtureItems[0].item_id}"]`)
@@ -351,6 +358,7 @@ test('reviewer sees all journals and switches publication journal on a single as
   await page.locator('.form-card form button.primary-button').click()
   const nav = page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
   await expect(page.locator('.public-menu-button')).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: 'الطلبات المسندة إليّ' }).click()
 
@@ -375,6 +383,7 @@ test('reviewer sees all journals and switches publication journal on a single as
   await expect(page.getByRole('status')).toContainText('تم حفظ قرار النشر')
 
   await page.reload()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
   await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: 'الطلبات المسندة إليّ' }).click()
   await openCard(page.locator('.operational-item').filter({ has: page.locator('.publication-editor') }).first())
@@ -382,4 +391,5 @@ test('reviewer sees all journals and switches publication journal on a single as
   await expect(reloadedEditor.locator('select[name="journal_id"]')).toHaveValue(String(otherJournal.journal_id))
   await expect(reloadedEditor.locator('select[name="issue_id"]')).toHaveValue(String(targetIssue.issue_id))
 })
+
 
