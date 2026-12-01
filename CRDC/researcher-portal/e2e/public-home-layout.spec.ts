@@ -9,27 +9,34 @@ const SIGNUP = { ar: 'إنشاء حساب', en: 'Create account' }
 const MENU = { ar: 'فتح القائمة', en: 'Open menu' }
 const LANGS = ['ar', 'en'] as const
 
+const openMenu = async (page: Page, lang: 'ar' | 'en') => {
+  await page.getByRole('button', { name: MENU[lang] }).click()
+  await expect.poll(async () => { const b = await box(page, '.public-sidebar'); return lang === 'ar' ? b.x + b.width : b.x }).toBeCloseTo(lang === 'ar' ? 1440 : 0, 0)
+}
+
 const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!
 
 test.describe('public home — desktop 1440x900', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   for (const lang of LANGS) {
-    test(`${lang}: sidebar is on the inline-start edge (right in Arabic, left in English), outside the content`, async ({ page }) => {
+    test(`${lang}: opening the menu slides the sidebar in from the inline-start edge (right in Arabic, left in English)`, async ({ page }) => {
       await openPublic(page, { lang })
+      await openMenu(page, lang)
       const sb = await box(page, '.public-sidebar')
-      const main = await box(page, 'main.page-shell')
+      
       if (lang === 'ar') {
         expect(sb.x + sb.width).toBeGreaterThanOrEqual(1440 - 20)
-        expect(main.x + main.width).toBeLessThanOrEqual(sb.x + 1)
+        expect(sb.width).toBeLessThanOrEqual(320)
       } else {
         expect(sb.x).toBeLessThanOrEqual(20)
-        expect(main.x).toBeGreaterThanOrEqual(sb.x + sb.width - 1)
+        expect(sb.width).toBeLessThanOrEqual(320)
       }
     })
 
     test(`${lang}: one "page sections" nav with the 8 links in order, actions outside the nav`, async ({ page }) => {
       await openPublic(page, { lang })
+      await openMenu(page, lang)
       const nav = page.getByRole('navigation', { name: NAV[lang] })
       await expect(nav).toHaveCount(1)
       const links = nav.getByRole('link')
@@ -46,6 +53,7 @@ test.describe('public home — desktop 1440x900', () => {
 
     test(`${lang}: nav links are stacked vertically and aligned`, async ({ page }) => {
       await openPublic(page, { lang })
+      await openMenu(page, lang)
       const boxes = await page.getByRole('navigation', { name: NAV[lang] }).getByRole('link').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width } }))
       for (let i = 1; i < boxes.length; i++) {
         expect(boxes[i].y).toBeGreaterThan(boxes[i - 1].y + 10)
@@ -54,14 +62,18 @@ test.describe('public home — desktop 1440x900', () => {
       }
     })
 
-    test(`${lang}: sidebar stays in view while scrolling and highlights the current section`, async ({ page }) => {
+    test(`${lang}: choosing a section closes the menu, and the reopened menu highlights it`, async ({ page }) => {
       await openPublic(page, { lang })
+      await openMenu(page, lang)
       const nav = page.getByRole('navigation', { name: NAV[lang] })
       await nav.getByRole('link', { name: LABELS[lang][2], exact: true }).click()
       await expect(page).toHaveURL(/#fees$/)
-      await expect(page.locator('.public-sidebar')).toBeInViewport()
+      await expect(page.locator('.public-sidebar')).toBeHidden()
+      await expect.poll(async () => Math.round((await page.locator('#fees').boundingBox())!.y)).toBeLessThanOrEqual(100)
+      await page.waitForTimeout(600)
+      await openMenu(page, lang)
       // the page scrolls smoothly, so wait until the sticky sidebar has settled at the top of the viewport
-      await expect.poll(async () => (await box(page, '.public-sidebar')).y).toBeLessThanOrEqual(2)
+      
       await expect.poll(async () => nav.locator('[aria-current="location"]').allTextContents()).toEqual([LABELS[lang][2]])
     })
   }
@@ -70,6 +82,7 @@ test.describe('public home — desktop 1440x900', () => {
     test(`${lang}: on a short laptop screen the Murshid widget never covers a sidebar link or button`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 640 })
       await openPublic(page, { lang })
+      await openMenu(page, lang)
       await page.waitForTimeout(800)
       const blocked = await page.evaluate(() => {
         const out: string[] = []
@@ -88,6 +101,7 @@ test.describe('public home — desktop 1440x900', () => {
 
   test('dark mode: sidebar is dark with readable links', async ({ page }) => {
     await openPublic(page, { theme: 'dark' })
+    await openMenu(page, 'ar')
     const bg = await page.locator('.public-sidebar').evaluate((e) => getComputedStyle(e).backgroundColor)
     const fg = await page.getByRole('navigation', { name: NAV.ar }).getByRole('link').first().evaluate((e) => getComputedStyle(e).color)
     expect(lum(bg)).toBeLessThan(0.2)

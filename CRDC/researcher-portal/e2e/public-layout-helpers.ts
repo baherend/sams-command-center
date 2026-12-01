@@ -34,7 +34,7 @@ export const CATALOG = {
   ],
 }
 
-export async function openPublic(page: Page, opts: { lang?: 'ar' | 'en'; theme?: 'dark' | 'light'; hash?: string } = {}) {
+export async function openPublic(page: Page, opts: { lang?: 'ar' | 'en'; theme?: 'dark' | 'light'; hash?: string; menu?: boolean } = {}) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.context().addInitScript(([lang, theme]) => {
@@ -52,6 +52,7 @@ export async function openPublic(page: Page, opts: { lang?: 'ar' | 'en'; theme?:
   })
   await page.goto('/' + (opts.hash ?? ''))
   await page.getByRole('heading', { level: 1 }).first().waitFor()
+  if (opts.menu) await page.locator('.public-menu-button').click()
   return { errors }
 }
 

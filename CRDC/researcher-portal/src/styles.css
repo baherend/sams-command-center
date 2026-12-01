@@ -1027,7 +1027,7 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 [data-theme="dark"] .public-mobilebar-brand strong{color:#e6ebef}
 
 /* Below 1024px the sidebar is an off-canvas drawer on the inline-start edge. */
-@media(max-width:1023.98px){
+@media(min-width:0px){
   .public-layout{display:block}
   .public-main.page-shell{padding:0 20px}
   .public-mobilebar{display:flex;position:sticky;top:0;z-index:40;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:8px 16px;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -1055,3 +1055,7 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 @media(min-width:1024px){
   .public-layout[dir="ltr"] .kb-assistant-root{left:auto;right:1.25rem;align-items:flex-end}
 }
+
+.public-layout[dir=rtl] .public-mobilebar{flex-direction:row-reverse}
+
+.public-layout[dir=rtl] .public-mobilebar{flex-direction:row-reverse}
