@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 
 const supabaseUrl = process.env.SUPABASE_URL!
@@ -34,7 +34,7 @@ test('during revisions the researcher sends a revised file and the assigned revi
   await page.getByLabel('التخصص').fill('اختبار النسخ المعدلة')
   await page.locator('.form-card form button.primary-button').click()
   const researcherNav = page.getByRole('navigation', { name: 'التنقل في حساب الباحث' })
-  await expect(researcherNav).toBeVisible()
+  await expect(page.locator('.public-menu-button')).toBeVisible()
 
   const requestTitle = `Revised file flow ${runId}`
   await page.locator('.fee-option').filter({ hasText: 'تدقيق لغوي عربي' }).locator('input[type="checkbox"]').check()
@@ -58,6 +58,7 @@ test('during revisions the researcher sends a revised file and the assigned revi
   if (updateError) throw updateError
 
   // The card asks the researcher to act, and My Requests carries a count.
+  await page.locator('.public-menu-button').click()
   await researcherNav.getByRole('button', { name: 'طلباتي' }).click()
   const card = page.locator('.request-card').filter({ hasText: requestTitle })
   await expect(card.locator('.request-action')).toContainText('مطلوب منك')
@@ -100,3 +101,4 @@ test('during revisions the researcher sends a revised file and the assigned revi
   const download = await fetch((await link.getAttribute('href'))!)
   expect(download.ok).toBe(true)
 })
+

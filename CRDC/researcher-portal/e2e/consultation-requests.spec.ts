@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 
 const supabaseUrl = process.env.SUPABASE_URL!
@@ -47,6 +47,7 @@ test('an organization requests a consultation without an account and an admin fo
   await page.locator('input[name="password"]').fill(password)
   await page.locator('.form-card form button.primary-button').click()
   const staffNav = page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
+  await page.locator('.public-menu-button').click()
   await staffNav.getByRole('button', { name: 'طلبات الاستشارات' }).click()
   const card = page.getByTestId('consultation-card').filter({ hasText: orgName })
   await expect(card).toContainText(contactEmail)
@@ -62,3 +63,4 @@ test('an organization requests a consultation without an account and an admin fo
   if (updatedError) throw updatedError
   expect(updated).toEqual({ status: 'contacted', staff_notes: 'تم الاتصال وتحديد موعد.' })
 })
+

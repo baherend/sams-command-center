@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 
 const supabaseUrl = process.env.SUPABASE_URL!
@@ -31,7 +31,7 @@ test('researcher uploads a receipt and cashier approval records PAID', async ({ 
   await page.locator('select[name="degree_id"]').selectOption('1')
   await page.getByLabel('التخصص').fill('اختبار إيصالات')
   await page.locator('.form-card form button.primary-button').click()
-  await expect(page.getByRole('navigation', { name: 'التنقل في حساب الباحث' })).toBeVisible()
+  await expect(page.locator('.public-menu-button')).toBeVisible()
 
   const requestTitle = `R4 receipt flow ${runId}`
   await page.locator('.fee-option').filter({ hasText: 'تدقيق لغوي عربي' }).locator('input[type="checkbox"]').check()
@@ -77,6 +77,7 @@ test('researcher uploads a receipt and cashier approval records PAID', async ({ 
     if (error) throw error
   }
 
+  await page.locator('.public-menu-button').click()
   await page.getByRole('navigation', { name: 'التنقل في حساب الباحث' }).getByRole('button', { name: 'طلباتي' }).click()
   await page.getByRole('button').filter({ hasText: requestTitle }).click()
   const receiptCard = page.getByTestId('payment-receipt-card')
@@ -114,3 +115,4 @@ test('researcher uploads a receipt and cashier approval records PAID', async ({ 
   expect(finalPayment.receipt_status).toBe('verified')
   expect(finalPayment.verified_at).toBeTruthy()
 })
+

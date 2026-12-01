@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from './supabase'
 import { friendlyErrorText, UiError, useSingleFlight, type LocalizedText } from './errors'
@@ -110,9 +110,37 @@ const Money = ({ amount, currency }: { amount: number | string; currency: string
 }
 const Ltr = ({ children }: { children: string }) => <span dir="ltr">{children}</span>
 
+const PORTAL_NAV_ICONS: Record<View, string> = {
+  home: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM8 7h7',
+  catalog: 'M12 5v14M5 12h14',
+  requests: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
+  profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20a7 7 0 0 1 14 0',
+}
+function PortalNavIcon({ path }: { path: string }) {
+  return <svg className="public-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={path} /></svg>
+}
 export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated }: { profile: ResearcherProfile; onSignOut: () => void; onProfileUpdated: (profile: ResearcherProfile) => void }) {
   const { t, lang, dir, isEn } = useI18n()
   const [view, setView] = useState<View>('catalog')
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const menuToggleRef = useRef<HTMLButtonElement>(null)
+  const sidebarRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!drawerOpen) return
+    sidebarRef.current?.querySelector<HTMLElement>('nav button')?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setDrawerOpen(false); menuToggleRef.current?.focus(); return }
+      if (event.key !== 'Tab') return
+      const items = Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])
+      if (!items.length) return
+      const first = items[0], last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow; document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+  }, [drawerOpen])
   const [services, setServices] = useState<Service[]>([])
   const [fees, setFees] = useState<FeeOption[]>([])
   const [requirements, setRequirements] = useState<DegreeRequirement[]>([])
@@ -468,25 +496,40 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
 
   function chooseView(next: View) {
     setView(next)
+    setDrawerOpen(false)
     setError(null)
     setDetail(null)
     if (next === 'requests') void loadRequests().catch((loadError: unknown) => setError(friendlyErrorText(loadError)))
   }
 
   return (
-    <>
-      <header className="public-mobilebar researcher-mobilebar" dir={dir}>
-        <a className="public-mobilebar-brand" href="#home" aria-label={t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}>
+    <div className="public-layout researcher-layout" dir={dir}>
+      <header className="public-mobilebar researcher-mobilebar">
+        <button ref={menuToggleRef} type="button" className="public-menu-button" aria-expanded={drawerOpen} aria-controls="researcher-sidebar" aria-label={t('فتح القائمة', 'Open menu')} onClick={() => setDrawerOpen((value) => !value)}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+        <a className="public-mobilebar-brand" href="#home" onClick={(e) => { e.preventDefault(); chooseView('home') }} aria-label={t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}>
           <img className="brand-seal" src="/brand/crdc-seal-96.webp" width={36} height={36} alt="" />
           <strong>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</strong>
         </a>
-        <div className="researcher-top-actions"><span className="welcome-name">{isEn ? 'Welcome,' : 'أهلًا،'} {profile.full_name}</span><button className="quiet-button" onClick={onSignOut}>{isEn ? 'Sign Out' : 'تسجيل الخروج'}</button></div>
+        <div className="researcher-top-actions"><span className="welcome-name">{isEn ? 'Welcome,' : 'أهلًا،'} {profile.full_name}</span><button type="button" className="quiet-button" onClick={onSignOut}>{isEn ? 'Sign Out' : 'تسجيل الخروج'}</button></div>
       </header>
-      <main className="page-shell researcher-shell" dir={dir}>
-
-      <nav className="researcher-nav" aria-label={t('التنقل في حساب الباحث', 'Researcher portal navigation')}>
-        {navItems.map((item) => <button key={item.id} className={view === item.id ? 'active' : ''} aria-current={view === item.id ? 'page' : undefined} onClick={() => chooseView(item.id)}>{item.label}{item.id === 'requests' && actionCount > 0 && <span className="nav-badge" aria-label={isEn ? `${actionCount} need your action` : `${formatCount(actionCount, lang)} بحاجة إلى إجراء منك`}>{formatCount(actionCount, lang)}</span>}</button>)}
-      </nav>
+      <div className="public-backdrop" data-open={drawerOpen} onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+      <aside ref={sidebarRef} id="researcher-sidebar" className="public-sidebar researcher-sidebar" data-open={drawerOpen}>
+        <a className="brand" href="#home" onClick={(e) => { e.preventDefault(); chooseView('home') }}>
+          <img className="brand-seal" src="/brand/crdc-seal-96.webp" width={48} height={48} alt="" />
+          <span><strong>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</strong><small>{t('أكاديمية السادات للعلوم الإدارية', 'Sadat Academy for Management Sciences')}</small></span>
+        </a>
+        <nav className="public-sidebar-nav researcher-sidebar-nav" aria-label={t('التنقل في حساب الباحث', 'Researcher portal navigation')}>
+          {navItems.map((item) => <button key={item.id} type="button" className={view === item.id ? 'active' : ''} aria-current={view === item.id ? 'page' : undefined} onClick={() => chooseView(item.id)}><PortalNavIcon path={PORTAL_NAV_ICONS[item.id]} /><span>{item.label}</span>{item.id === 'requests' && actionCount > 0 && <span className="nav-badge" aria-label={isEn ? `${actionCount} need your action` : `${formatCount(actionCount, lang)} بحاجة إلى إجراء منك`}>{formatCount(actionCount, lang)}</span>}</button>)}
+        </nav>
+        <div className="public-sidebar-actions">
+          <div className="sidebar-user-meta"><strong>{profile.full_name}</strong><small>{profile.degree_name ? pickName({ name_ar: profile.degree_name, name_en: profile.degree_name_en }, lang) : (profile.applicant_type === 'egyptian' ? t('باحث مصري', 'Egyptian Researcher') : t('باحث وافد', 'International Researcher'))}</small></div>
+          <button type="button" className="public-signin" onClick={() => { setDrawerOpen(false); onSignOut() }}>{isEn ? 'Sign Out' : 'تسجيل الخروج'}</button>
+        </div>
+        <img className="public-academy" src="/brand/sams-logo-192.jpg" width={44} height={44} alt={t('شعار أكاديمية السادات للعلوم الإدارية', 'Sadat Academy for Management Sciences logo')} />
+      </aside>
+      <main className="page-shell researcher-shell">
 
       {notice && <p className="message success portal-message" role="status">{notice[lang]}</p>}
       {error && <p className="message error portal-message" role="alert">{error[lang]}</p>}
@@ -586,7 +629,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
 
       <footer className="page-footer"><span>CRDC</span><span>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</span><span>{t('نموذج أولي، وبياناتك محمية', 'Prototype · Your data is secure')}</span></footer>
     </main>
-    </>
+    </div>
   )
 }
 
@@ -732,6 +775,9 @@ function PaymentReceiptForm({
     <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'جارٍ رفع الإيصال...' : 'إرسال الإيصال للمراجعة'}</button>
   </form>
 }
+
+
+
 
 
 

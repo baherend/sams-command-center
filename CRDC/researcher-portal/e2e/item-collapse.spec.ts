@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
@@ -50,7 +50,8 @@ test('item cards start collapsed, stay open until their own arrow closes them, a
   await page.locator('input[name="password"]').fill(password)
   await page.locator('.form-card form button.primary-button').click()
   const nav = page.getByRole('navigation', { name: navName })
-  await expect(nav).toBeVisible()
+  await expect(page.locator('.public-menu-button')).toBeVisible()
+  await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: assignedTab }).click()
 
   const caseFor = (itemId: number) => page.locator(`[data-testid="assigned-case"][data-item-id="${itemId}"]`)
@@ -83,8 +84,10 @@ test('item cards start collapsed, stay open until their own arrow closes them, a
   await expect(second.getByLabel(statusLabel)).toBeVisible()
 
   await page.reload()
+  await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: assignedTab }).click()
   await expect(page.locator('[data-testid="assigned-case"]')).toHaveCount(2)
   await expectState(first, false)
   await expectState(second, false)
 })
+

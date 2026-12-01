@@ -1068,3 +1068,80 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 [data-theme="dark"] .public-mobilebar{background:rgba(11,16,20,.9)}
 .public-sidebar{background:#f5f7f9;border-inline-end:0;border-start-end-radius:20px;border-end-end-radius:20px}
 @media(prefers-reduced-motion:reduce){.public-sidebar,.public-backdrop{transition:none}}
+
+/* ===== Researcher & Internal Portal Unified Sidebar Additions ===== */
+.researcher-mobilebar { justify-content: flex-start; gap: 12px; }
+.researcher-mobilebar .public-mobilebar-brand { color: inherit; text-decoration: none; }
+.researcher-mobilebar .researcher-top-actions { margin-inline-start: auto; }
+
+.public-sidebar-nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 12px;
+  border-inline-start: 3px solid transparent;
+  background: transparent;
+  color: var(--ink, #18232c);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+.public-sidebar-nav button:hover { background: var(--mint); color: var(--navy, #063454); }
+.public-sidebar-nav button.active,
+.public-sidebar-nav button[aria-current="page"] {
+  background: var(--mint);
+  color: var(--navy, #063454);
+  border-inline-start-color: var(--orange);
+}
+.public-sidebar-nav button:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.public-sidebar-nav button .nav-badge { margin-inline-start: auto; }
+
+.sidebar-user-meta { display: grid; gap: 3px; padding: 6px 8px; }
+.sidebar-user-meta strong { font-size: 13px; color: var(--navy, #063454); line-height: 1.4; }
+.sidebar-user-meta small { font-size: 11px; color: var(--muted); }
+
+[data-theme="dark"] .public-sidebar { background: #0b1014; }
+[data-theme="dark"] .public-sidebar-nav button { color: #e6ebef; }
+[data-theme="dark"] .public-sidebar-nav button:hover,
+[data-theme="dark"] .public-sidebar-nav button.active,
+[data-theme="dark"] .public-sidebar-nav button[aria-current="page"] { background: #14212b; color: #7cc8ec; }
+[data-theme="dark"] .sidebar-user-meta strong { color: #e6ebef; }
+
+/* ===== Prevent Grid Blowout & Mobile Header Overflow on 390px ===== */
+.staff-shell,
+.researcher-shell,
+.portal-content,
+.analytics-body,
+.analytics-grid > *,
+.analytics-trend-stack,
+.analytics-trend {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .researcher-mobilebar {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .researcher-mobilebar .public-mobilebar-brand strong {
+    font-size: 11px;
+  }
+  .staff-shell .staff-top-actions {
+    gap: 4px;
+  }
+  .staff-shell .role-badge {
+    padding: 4px 8px;
+    font-size: 9px;
+  }
+  .staff-shell .staff-top-actions .quiet-button,
+  .researcher-mobilebar .researcher-top-actions .quiet-button {
+    font-size: 10px;
+    padding: 6px 2px;
+    white-space: nowrap;
+  }
+}
