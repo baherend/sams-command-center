@@ -1145,3 +1145,28 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
     white-space: nowrap;
   }
 }
+/* Service-time target (30 days from the center's guide; warning after 20) */
+.target-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.target-figure{border:1px solid var(--line,#d8e0e5);border-radius:10px;padding:10px 12px;display:grid;gap:2px}
+.target-figure strong{font-size:24px;line-height:1.1;color:var(--green,#063454)}
+.target-figure span{font-size:12px;color:#3d4a53}
+.target-figure small{font-size:11px;color:var(--muted)}
+.target-figure.is-warning strong{color:#9a5b00}
+.target-figure.is-overdue strong{color:#b42318}
+.target-table tr.is-slowest th,.target-table tr.is-slowest td{background:#fff4e0}
+.target-badge{display:inline-block;margin-inline-start:6px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.target-badge.is-warning{background:#fff4e0;color:#8a4f00;border:1px solid #f1c27d}
+.target-badge.is-overdue{background:#fdecea;color:#a3160d;border:1px solid #f3a29b}
+@media (max-width:560px){.target-figures{grid-template-columns:1fr}}
+[data-theme="dark"] .target-figure span{color:#c4ced5}
+[data-theme="dark"] .target-figure.is-warning strong{color:#f5b85c}
+[data-theme="dark"] .target-figure.is-overdue strong{color:#ff8a80}
+[data-theme="dark"] .target-table tr.is-slowest th,[data-theme="dark"] .target-table tr.is-slowest td{background:#3a2a10}
+[data-theme="dark"] .target-badge.is-warning{background:#3a2a10;color:#f5b85c;border-color:#7a5418}
+[data-theme="dark"] .target-badge.is-overdue{background:#3d1512;color:#ff8a80;border-color:#7d2a22}
+.target-badge.is-paused{background:#eef1f3;color:#4b5963;border:1px solid #cfd7dd}
+[data-theme="dark"] .target-badge.is-paused{background:#232b31;color:#b8c3cb;border-color:#3d4850}
+.workload-balance{margin-top:16px}
+.workload-balance h3{font-size:14px;margin:0 0 8px}
+.workload-balance li.is-unbalanced strong{color:#9a5b00}
+[data-theme="dark"] .workload-balance li.is-unbalanced strong{color:#f5b85c}

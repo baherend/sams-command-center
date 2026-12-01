@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { targetLabel, toItemTargets } from './serviceTarget.ts'
 
 // Murshid's live-data answers. Two fixed questions only, each a typed query that runs as the
 // signed-in user: RLS and the database's role checks decide what comes back. Nothing here builds
@@ -189,8 +190,11 @@ export async function answerDatabaseQuestion(
     if (requestError) throw requestError
     const titleById = new Map((requests ?? []).map((r) => [r.request_id, r.work_title as string]))
     const names = await serviceNames(db, [...new Set(items.map((i) => i.service_id as number))], en)
+    // 20/30-day flags from the center's guide; optional, so a failure here only drops the flag.
+    const { data: centerRows } = await db.rpc('get_item_center_days', { p_item_ids: items.map((i) => i.item_id) })
+    const centerById = toItemTargets(centerRows)
     const lines = items.map((it, i) =>
-      `${i + 1}. ${title(titleById.get(it.request_id), en)}\n• ${[names.get(it.service_id), statusLabel(codeById.get(it.status_id), en), waitingText(daysSince(it.created_at), en)].filter(Boolean).join(' — ')}`)
+      `${i + 1}. ${title(titleById.get(it.request_id), en)}\n• ${[names.get(it.service_id), statusLabel(codeById.get(it.status_id), en), waitingText(daysSince(it.created_at), en), targetLabel(centerById.get(it.item_id), en)].filter(Boolean).join(' — ')}`)
     const total = count ?? items.length
     const head = admin
       ? (en ? `${total} open item(s) need assigning, oldest first:` : `بنود مفتوحة تحتاج إلى تعيين (${total})، الأقدم أولًا:`)
