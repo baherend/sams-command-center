@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test, type Page } from '@playwright/test'
 
 const supabaseUrl = process.env.SUPABASE_URL!
@@ -78,7 +78,7 @@ test('L2/L1: submitting a request twice quickly sends one request, and amounts a
   const email = `e2e-r2-double-${runId}@example.test`
   await createProfile(email, await createConfirmedUser(email), nationalId('28'))
   await signInThroughUi(page, email)
-  await expect(page.getByRole('navigation', { name: 'التنقل في حساب الباحث' })).toBeVisible()
+  await expect(page.locator('.public-menu-button')).toBeVisible()
 
   let created = 0
   await page.route('**/rest/v1/rpc/create_service_request', async (route) => {
@@ -97,3 +97,5 @@ test('L2/L1: submitting a request twice quickly sends one request, and amounts a
 
   await expect(page.locator('.item-facts strong span[dir="ltr"]').first()).toContainText('EGP')
 })
+
+

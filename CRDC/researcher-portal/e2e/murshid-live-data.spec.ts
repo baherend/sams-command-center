@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
@@ -42,7 +42,7 @@ test('a researcher asks Murshid where their request is and sees only their own r
   await page.locator('select[name="degree_id"]').selectOption('1')
   await page.getByLabel('التخصص').fill('اختبار مرشد')
   await page.locator('.form-card form button.primary-button').click()
-  await expect(page.getByRole('navigation', { name: 'التنقل في حساب الباحث' })).toBeVisible()
+  await expect(page.locator('.public-menu-button')).toBeVisible()
 
   const requestTitle = `Murshid status ${runId}`
   await page.locator('.fee-option').filter({ hasText: 'تدقيق لغوي عربي' }).locator('input[type="checkbox"]').check()
@@ -104,7 +104,7 @@ test('a reviewer asks Murshid what is waiting for them and sees only open items 
   if (requestError) throw requestError
 
   await signIn(page, email)
-  await expect(page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })).toBeVisible()
+  await expect(page.locator('.public-menu-button')).toBeVisible()
   const panel = await openMurshid(page)
   await panel.getByRole('button', { name: 'إيه الشغل المسند ليا؟' }).click()
 
@@ -117,3 +117,6 @@ test('a reviewer asks Murshid what is waiting for them and sees only open items 
   await expect(answer).not.toContainText('IN_PROGRESS')
   await expect(answer.locator('.kb-chain')).toHaveAttribute('aria-label', 'المصدر: حسابك، قائمة عملك')
 })
+
+
+

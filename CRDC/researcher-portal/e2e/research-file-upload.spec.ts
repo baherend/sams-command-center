@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 
 const supabaseUrl = process.env.SUPABASE_URL!
@@ -35,7 +35,7 @@ test('a research file is stored privately and only the assigned reviewer can ope
   await page.locator('select[name="degree_id"]').selectOption('1')
   await page.getByLabel('التخصص').fill('اختبار ملفات')
   await page.locator('.form-card form button.primary-button').click()
-  await expect(page.getByRole('navigation', { name: 'التنقل في حساب الباحث' })).toBeVisible()
+  await expect(page.locator('.public-menu-button')).toBeVisible()
 
   const requestTitle = `Research file flow ${runId}`
   await page.locator('.fee-option').filter({ hasText: 'تدقيق لغوي عربي' }).locator('input[type="checkbox"]').check()
@@ -68,7 +68,9 @@ test('a research file is stored privately and only the assigned reviewer can ope
   await page.locator('input[name="password"]').fill(password)
   await page.locator('.form-card form button.primary-button').click()
   const nav = page.getByRole('navigation', { name: 'التنقل في لوحة الموظف' })
-  await expect(nav).toBeVisible()
+  await expect(page.locator('.public-menu-button')).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar').first().waitFor({ state: 'attached' })
+  await page.locator('.public-menu-button').click()
   await nav.getByRole('button', { name: 'الطلبات المسندة إليّ' }).click()
   const card = page.locator('[data-testid="assigned-case"]').filter({ hasText: requestTitle }).first()
   await card.locator('.item-toggle').click()
@@ -80,3 +82,6 @@ test('a research file is stored privately and only the assigned reviewer can ope
   const download = await fetch(href!)
   expect(download.ok).toBe(true)
 })
+
+
+

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState, useRef } from 'react'
+﻿import { Suspense, lazy, useEffect, useMemo, useState, useRef } from 'react'
 import { supabase } from './supabase'
 import { UiError, friendlyErrorText, useSingleFlight, type LocalizedText } from './errors'
 const AnalyticsDashboard = lazy(() => import('./AnalyticsDashboard'))
@@ -62,11 +62,53 @@ const pageSize = 20
 
 const formatDate = (value: string, lang: Lang = 'ar') => new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ar-EG', { dateStyle: 'medium' }).format(new Date(value))
 
+function StaffNavIcon({ path }: { path: string }) {
+  return (
+    <svg className="public-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={path} />
+    </svg>
+  )
+}
+
 export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile; onSignOut: () => void }) {
   const { t, lang, dir, isEn } = useI18n()
   const [rows, setRows] = useState<SummaryRow[]>([])
   const [loadingOverview, setLoadingOverview] = useState(staff.role === 'admin' || staff.role === 'viewer')
   const [view, setView] = useState<'overview' | 'analytics' | 'requests' | 'assigned' | 'cashier' | 'consulting'>(staff.role === 'cashier' ? 'cashier' : staff.role === 'viewer' ? 'analytics' : 'overview')
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const menuToggleRef = useRef<HTMLButtonElement>(null)
+  const sidebarRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    sidebarRef.current?.querySelector<HTMLElement>('nav button')?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDrawerOpen(false)
+        menuToggleRef.current?.focus()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const focusables = Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])
+      if (!focusables.length) return
+      const first = focusables.at(0)!
+      const last = focusables[focusables.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [drawerOpen])
   const [requests, setRequests] = useState<QueueRequest[]>([])
   const [requesters, setRequesters] = useState<Map<string, Requester>>(new Map())
   const [items, setItems] = useState<RequestItem[]>([])
@@ -425,27 +467,112 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
     finally { setBusyItem(null) }
   }
 
-  const analyticsButton = canViewOverview ? <button className={view === 'analytics' ? 'active' : ''} aria-current={view === 'analytics' ? 'page' : undefined} onClick={() => { setView('analytics'); setError(null); setNotice(null) }}>{isEn ? 'Analytics & KPIs' : 'الإحصائيات والمؤشرات'}</button> : null
+  function selectTab(next: typeof view) {
+    setView(next)
+    setDrawerOpen(false)
+    setError(null)
+    setNotice(null)
+  }
+
+  const analyticsButton = canViewOverview ? (
+    <button type="button" className={view === 'analytics' ? 'active' : ''} aria-current={view === 'analytics' ? 'page' : undefined} onClick={() => selectTab('analytics')}>
+      <StaffNavIcon path="M4 19h16M7 16V9M12 16V5M17 16v-4" />
+      <span>{isEn ? 'Analytics & KPIs' : 'الإحصائيات والمؤشرات'}</span>
+    </button>
+  ) : null
 
   return (
-    <main className="page-shell researcher-shell staff-shell" dir={dir}>
-      <header className="topbar">
-        <a className="brand" href="#staff-home" aria-label={t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}>
-          <span className="brand-mark">{isEn ? 'C' : 'م'}</span>
-          <span><strong>{isEn ? 'Consultation, Research' : 'مركز الاستشارات'}</strong><small>{isEn ? '& Development Center · Staff Console' : 'والبحوث والتطوير · لوحة الموظفين'}</small></span>
+    <div className="public-layout staff-layout" dir={dir}>
+      <header className="public-mobilebar researcher-mobilebar">
+        <button
+          ref={menuToggleRef}
+          type="button"
+          className="public-menu-button"
+          aria-expanded={drawerOpen}
+          aria-controls="staff-sidebar"
+          aria-label={t('فتح القائمة', 'Open menu')}
+          onClick={() => setDrawerOpen((value) => !value)}
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+        <a
+          className="public-mobilebar-brand"
+          href="#staff-home"
+          onClick={(e) => { e.preventDefault(); selectTab(staff.role === 'cashier' ? 'cashier' : staff.role === 'viewer' ? 'analytics' : 'overview') }}
+          aria-label={t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}
+        >
+          <img className="brand-seal" src="/brand/crdc-seal-96.webp" width={36} height={36} alt="" />
+          <strong>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</strong>
         </a>
-        <div className="staff-top-actions"><span className="staff-name">{staffName(staff, lang)}</span><span className="role-badge">{ROLE_NAMES[staff.role][lang]}</span><button className="quiet-button" onClick={onSignOut}>{isEn ? 'Sign Out' : 'تسجيل الخروج'}</button></div>
+        <div className="staff-top-actions">
+          <span className="staff-name">{staffName(staff, lang)}</span>
+          <span className="role-badge">{ROLE_NAMES[staff.role][lang]}</span>
+          <button type="button" className="quiet-button" onClick={onSignOut}>{isEn ? 'Sign Out' : 'تسجيل الخروج'}</button>
+        </div>
       </header>
 
-      <nav className="researcher-nav" aria-label={t('التنقل في لوحة الموظف', 'Staff console navigation')}>
-        {staff.role === 'viewer' && analyticsButton}
-        {canViewOverview && <button className={view === 'overview' ? 'active' : ''} aria-current={view === 'overview' ? 'page' : undefined} onClick={() => { setView('overview'); setError(null); setNotice(null) }}>{isEn ? 'Overview & Statistics' : 'نظرة عامة وإحصائيات'}</button>}
-        {isAdmin && analyticsButton}
-        {(isAdmin || isCashier) && <button className={view === 'cashier' ? 'active' : ''} aria-current={view === 'cashier' ? 'page' : undefined} onClick={() => { setView('cashier'); setError(null); setNotice(null) }}>{isEn ? 'Review Payment Receipts' : 'مراجعة إيصالات السداد'}</button>}
-        {isAdmin && <button className={view === 'requests' ? 'active' : ''} aria-current={view === 'requests' ? 'page' : undefined} onClick={() => { setView('requests'); setError(null); setNotice(null) }}>{isEn ? 'Requests & Assignments' : 'إدارة الطلبات والتعيينات'}</button>}
-        {isAdmin && <button className={view === 'consulting' ? 'active' : ''} aria-current={view === 'consulting' ? 'page' : undefined} onClick={() => { setView('consulting'); setError(null); setNotice(null) }}>{isEn ? 'Consultation Requests' : 'طلبات الاستشارات'}</button>}
-        {canOperate && <button className={view === 'assigned' ? 'active' : ''} aria-current={view === 'assigned' ? 'page' : undefined} onClick={() => { setView('assigned'); setError(null); setNotice(null) }}>{isAdmin ? (isEn ? 'All Requests & Items' : 'كل الطلبات والبنود') : (isEn ? 'My Assigned Requests' : 'الطلبات المسندة إليّ')}</button>}
-      </nav>
+      <div className="public-backdrop" data-open={drawerOpen} onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+
+      <aside ref={sidebarRef} id="staff-sidebar" className="public-sidebar staff-sidebar" data-open={drawerOpen}>
+        <a
+          className="brand"
+          href="#staff-home"
+          onClick={(e) => { e.preventDefault(); selectTab(staff.role === 'cashier' ? 'cashier' : staff.role === 'viewer' ? 'analytics' : 'overview') }}
+        >
+          <img className="brand-seal" src="/brand/crdc-seal-96.webp" width={48} height={48} alt="" />
+          <span>
+            <strong>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</strong>
+            <small>{isEn ? 'Sadat Academy · Staff Console' : 'أكاديمية السادات · لوحة الموظفين'}</small>
+          </span>
+        </a>
+
+        <nav className="public-sidebar-nav staff-sidebar-nav" aria-label={t('التنقل في لوحة الموظف', 'Staff console navigation')}>
+          {staff.role === 'viewer' && analyticsButton}
+          {canViewOverview && (
+            <button type="button" className={view === 'overview' ? 'active' : ''} aria-current={view === 'overview' ? 'page' : undefined} onClick={() => selectTab('overview')}>
+              <StaffNavIcon path="M4 5a1 1 0 0 1 1-1h6v7H4V5zm9 0a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v4h-7V5zM4 13h7v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6zm9-2h7v8a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-8z" />
+              <span>{isEn ? 'Overview & Statistics' : 'نظرة عامة وإحصائيات'}</span>
+            </button>
+          )}
+          {isAdmin && analyticsButton}
+          {(isAdmin || isCashier) && (
+            <button type="button" className={view === 'cashier' ? 'active' : ''} aria-current={view === 'cashier' ? 'page' : undefined} onClick={() => selectTab('cashier')}>
+              <StaffNavIcon path="M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM3 10h18M16 14h2" />
+              <span>{isEn ? 'Review Payment Receipts' : 'مراجعة إيصالات السداد'}</span>
+            </button>
+          )}
+          {isAdmin && (
+            <button type="button" className={view === 'requests' ? 'active' : ''} aria-current={view === 'requests' ? 'page' : undefined} onClick={() => selectTab('requests')}>
+              <StaffNavIcon path="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+              <span>{isEn ? 'Requests & Assignments' : 'إدارة الطلبات والتعيينات'}</span>
+            </button>
+          )}
+          {isAdmin && (
+            <button type="button" className={view === 'consulting' ? 'active' : ''} aria-current={view === 'consulting' ? 'page' : undefined} onClick={() => selectTab('consulting')}>
+              <StaffNavIcon path="M4 8h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18" />
+              <span>{isEn ? 'Consultation Requests' : 'طلبات الاستشارات'}</span>
+            </button>
+          )}
+          {canOperate && (
+            <button type="button" className={view === 'assigned' ? 'active' : ''} aria-current={view === 'assigned' ? 'page' : undefined} onClick={() => selectTab('assigned')}>
+              <StaffNavIcon path="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" />
+              <span>{isAdmin ? (isEn ? 'All Requests & Items' : 'كل الطلبات والبنود') : (isEn ? 'My Assigned Requests' : 'الطلبات المسندة إليّ')}</span>
+            </button>
+          )}
+        </nav>
+
+        <div className="public-sidebar-actions">
+          <button type="button" className="public-signin" onClick={() => { setDrawerOpen(false); onSignOut() }}>
+            {isEn ? 'Sign Out' : 'تسجيل الخروج'}
+          </button>
+        </div>
+
+        <img className="public-academy" src="/brand/sams-logo-192.jpg" width={44} height={44} alt={t('شعار أكاديمية السادات للعلوم الإدارية', 'Sadat Academy for Management Sciences logo')} />
+      </aside>
+
+      <main className="page-shell researcher-shell staff-shell">
 
       <div className={isAdmin ? "admin-workspace-layout" : undefined}>{isAdmin && <AdminSearchSidebar lang={lang} isEn={isEn} />}<section className="portal-content" id="staff-home">
         {!canViewOverview && !isAdmin && !canOperate && !isCashier ? (
@@ -576,8 +703,13 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
       </section></div>
       <footer className="page-footer"><span>CRDC</span><span>{isEn ? 'Consultation, Research & Development Center' : 'مركز الاستشارات والبحوث والتطوير'}</span><span>{isEn ? 'Staff Console' : 'لوحة الموظفين'}</span></footer>
     </main>
+    </div>
   )
 }
+
+
+
+
 
 
 

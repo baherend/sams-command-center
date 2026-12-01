@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test, type Page } from '@playwright/test'
 
 const supabaseUrl = process.env.SUPABASE_URL!
@@ -55,11 +55,11 @@ async function registerAndCreateProfile(
 
   const saveError = page.getByRole('alert')
   const portalNav = page.getByRole('navigation', { name: 'التنقل في حساب الباحث' })
-  await expect(portalNav.or(saveError)).toBeVisible()
+  await expect(page.locator('.public-menu-button').or(saveError)).toBeVisible()
   if (await saveError.isVisible()) {
     throw new Error(`Researcher profile save failed: ${await saveError.textContent()}`)
   }
-  await expect(portalNav).toBeVisible()
+  await expect(page.locator('.public-menu-button')).toBeVisible()
 }
 
 async function visibleResearcherEmails(email: string) {
@@ -104,6 +104,8 @@ test('researchers can register, create and track a request, and only see their o
   await expect(page.getByRole('heading', { name: 'تفاصيل الطلب' })).toBeVisible()
   await expect(page.getByText(requestTitle, { exact: true })).toBeVisible()
   await expect(page.getByText('تدقيق لغوي عربي', { exact: true })).toBeVisible()
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
+  await page.locator('.public-menu-button').click()
   await page.getByRole('navigation', { name: 'التنقل في حساب الباحث' }).getByRole('button', { name: 'طلباتي' }).click()
   const requestCard = page.getByRole('button').filter({ hasText: requestTitle })
   await expect(requestCard).toBeVisible()
@@ -111,6 +113,8 @@ test('researchers can register, create and track a request, and only see their o
   await expect(page.getByRole('heading', { name: 'تفاصيل الطلب' })).toBeVisible()
   await expect(page.getByText(requestTitle, { exact: true })).toBeVisible()
 
+  await page.locator('#researcher-sidebar, #staff-sidebar, #public-sidebar').first().waitFor({ state: 'attached' })
+  await page.locator('.public-menu-button').click()
   await page.getByRole('navigation', { name: 'التنقل في حساب الباحث' }).getByRole('button', { name: 'كتالوج الخدمات وتقديم طلب جديد' }).click()
   await page.locator('input[name="work_title"]').fill(`Playwright no-page-count ${runId}`)
   await page.locator('.fee-option').filter({ hasText: 'قياس نسبة الاقتباس' }).locator('input[type="checkbox"]').check()
@@ -128,3 +132,5 @@ test('researchers can register, create and track a request, and only see their o
   expect(await visibleRequestTitles(egyptianEmail)).toContain(requestTitle)
   expect(await visibleRequestTitles(foreignEmail)).not.toContain(requestTitle)
 })
+
+
