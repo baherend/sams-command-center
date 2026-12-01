@@ -5,6 +5,13 @@
 -- No real names, IDs, e-mails or documents. E-mails use @example.test.
 -- Dates span 2018 through 2026 to exercise historical reporting and workflows.
 -- The generator is seeded for repeatable scenarios. Never apply to sams-dev.
+--
+-- Three deliberate demo scenarios (synthetic assumptions, NOT findings about the real center),
+-- so the analytics and the 30-day target from the center's guide have something to detect:
+--   1. Slow service: statistical analysis (STAT_ANALYSIS) takes about 32-52 days.
+--   2. Overloaded reviewer: «موظف تجريبي 2» receives about 75% of reviewer items, and their items
+--      take up to 8 extra days.
+--   3. Season: requests cluster in March-April and October-November, before defense periods.
 -- =====================================================================
 do $seed_guard$
 begin
@@ -37,13 +44,15 @@ declare
   v_type text; v_opts text[]; v_opt text; v_optc text; v_svc smallint; v_fee smallint;
   v_items bigint[]; v_item bigint; v_ev_s smallint[]; v_ev_d int[]; s4 int; c int; v_pub boolean;
   v_pay bigint; v_cashier uuid; v_staff uuid; v_final smallint; v_seq int := 0; v_pseq int := 0;
-  v_journal smallint; v_i int; v_decision text;
+  v_journal smallint; v_i int; v_decision text; v_busy uuid; v_other uuid; v_try int;
 begin
   perform setseed(0.42);
   insert into crdc.staff_users (full_name, role) values
     ('موظف تجريبي 1','admin'),('موظف تجريبي 2','reviewer'),('موظف تجريبي 3','reviewer'),
     ('موظف تجريبي 4','statistician'),('موظف تجريبي 5','cashier');
   select staff_id into v_cashier from crdc.staff_users where role = 'cashier';
+  select staff_id into v_busy from crdc.staff_users where full_name = 'موظف تجريبي 2';
+  select staff_id into v_other from crdc.staff_users where full_name = 'موظف تجريبي 3';
 
   insert into crdc.researchers (full_name, applicant_type, nationality, national_id, passport_no,
                                 degree_id, specialty, email, created_at)
@@ -85,9 +94,13 @@ begin
         continue;
       end if;
 
-      v_created := rs.created_at
-        + make_interval(days => (random() * greatest(0, current_date - rs.created_at::date))::int,
-                        hours => (random() * 8)::int);
+      -- Scenario 3: redraw up to three times when the date falls outside a peak season.
+      for v_try in 1..4 loop
+        v_created := rs.created_at
+          + make_interval(days => (random() * greatest(0, current_date - rs.created_at::date))::int,
+                          hours => (random() * 8)::int);
+        exit when extract(month from v_created) in (3, 4, 10, 11) or random() < 0.35;
+      end loop;
       v_age := greatest(0, current_date - v_created::date);
       v_seq := v_seq + 1;
       insert into crdc.service_requests (researcher_id, work_type, work_title, page_count, created_at)
@@ -124,6 +137,12 @@ begin
           from crdc.request_items i join crdc.fee_schedule f using (fee_id) where i.item_id = v_item;
         v_pub := (v_svc = 1);
         s4 := v_paid + 1 + (random())::int;
+        -- Scenario 2: one reviewer gets most non-statistical items.
+        if v_svc = 3 then
+          select staff_id into v_staff from crdc.staff_users where role = 'statistician' limit 1;
+        else
+          v_staff := case when random() < 0.75 then v_busy else v_other end;
+        end if;
         v_ev_s := array[2,3,4]::smallint[];
         v_ev_d := array[1, v_paid, s4];
         if v_pub and random() < 0.35 then
@@ -132,15 +151,16 @@ begin
           c := s4 + 9 + 5 + (random()*10)::int;
         elsif v_pub then
           c := s4 + 10 + (random()*20)::int;
+        elsif v_optc = 'STAT_ANALYSIS' then
+          c := s4 + 28 + (random()*20)::int;   -- Scenario 1: the slow service.
         else
           c := s4 + 3 + (random()*14)::int;
         end if;
+        if v_staff = v_busy then
+          c := c + (random()*8)::int;          -- Scenario 2: the overloaded reviewer is slower.
+        end if;
         v_ev_s := v_ev_s || array[6,7]::smallint[];
         v_ev_d := v_ev_d || array[c, c + 1 + (random()*2)::int];
-
-        select staff_id into v_staff from crdc.staff_users
-         where role = case when v_svc = 3 then 'statistician' else 'reviewer' end
-         order by random() limit 1;
 
         for v_i in 1..cardinality(v_ev_s) loop
           exit when v_ev_d[v_i] > v_age;
