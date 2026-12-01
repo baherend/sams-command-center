@@ -564,10 +564,6 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
         </nav>
 
         <div className="public-sidebar-actions">
-          <div className="sidebar-user-meta">
-            <strong>{staffName(staff, lang)}</strong>
-            <small>{ROLE_NAMES[staff.role][lang]}</small>
-          </div>
           <button type="button" className="public-signin" onClick={() => { setDrawerOpen(false); onSignOut() }}>
             {isEn ? 'Sign Out' : 'تسجيل الخروج'}
           </button>
@@ -710,6 +706,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
     </div>
   )
 }
+
 
 
 
