@@ -68,7 +68,9 @@ function optionName(code: string, isEn: boolean) {
   return entry ? (isEn ? entry.en : entry.ar) : code
 }
 
-export default function PublicHome() {
+// 'organizations' is the consulting page for institutions; it shares the contact block with the
+// researchers' home but none of its catalog sections.
+export default function PublicHome({ view = 'researchers' }: { view?: 'researchers' | 'organizations' }) {
   const { t, isEn } = useI18n()
   const lang = isEn ? 'en' : 'ar'
   const [catalog, setCatalog] = useState<Catalog | null>(null)
@@ -137,6 +139,21 @@ export default function PublicHome() {
     ['مراجعة السداد', 'The cashier verifies payment', 'بعد تأكيد الخزينة للسداد، تنتقل الخدمة إلى المراجع المختص للتنفيذ.', 'After verification, the service moves to the assigned reviewer.'],
     ['المتابعة حتى التسليم', 'Track until delivery', 'يظهر لك كل تغيير في حالة الطلب بتاريخه، حتى تسليم الإفادة.', 'Every status change shows with its date, up to certificate delivery.'],
   ]
+
+  const contact = (
+        <section className="public-contact" id="contact" aria-labelledby="contact-title">
+        <h2 id="contact-title">{t('تواصل مع المركز', 'Contact the center')}</h2>
+        <dl>
+          <div><dt>{t('البريد', 'Email')}</dt><dd><a href="mailto:crdc@sadatacademy.edu.eg" dir="ltr">crdc@sadatacademy.edu.eg</a></dd></div>
+          <div><dt>{t('الهاتف', 'Phone')}</dt><dd dir="ltr"><a href="tel:+20223582727">0020-223582727</a> · <a href="tel:+201123443391">01123443391</a></dd></div>
+          <div><dt>{t('العنوان', 'Address')}</dt><dd>{t('شارع أكاديمية السادات، مدخل المعادي 1، كورنيش النيل، القاهرة', 'Sadat Academy Street, Maadi Entrance 1, Corniche El Nil, Cairo')}</dd></div>
+        </dl>
+      </section>
+  )
+
+  if (view === 'organizations') {
+    return <div className="public-home"><ConsultingSection />{contact}</div>
+  }
 
   return (
     <div className="public-home">
@@ -319,16 +336,15 @@ export default function PublicHome() {
         )}
       </section>
 
-      <ConsultingSection />
-
-      <section className="public-contact" id="contact" aria-labelledby="contact-title">
-        <h2 id="contact-title">{t('تواصل مع المركز', 'Contact the center')}</h2>
-        <dl>
-          <div><dt>{t('البريد', 'Email')}</dt><dd><a href="mailto:crdc@sadatacademy.edu.eg" dir="ltr">crdc@sadatacademy.edu.eg</a></dd></div>
-          <div><dt>{t('الهاتف', 'Phone')}</dt><dd dir="ltr"><a href="tel:+20223582727">0020-223582727</a> · <a href="tel:+201123443391">01123443391</a></dd></div>
-          <div><dt>{t('العنوان', 'Address')}</dt><dd>{t('شارع أكاديمية السادات، مدخل المعادي 1، كورنيش النيل، القاهرة', 'Sadat Academy Street, Maadi Entrance 1, Corniche El Nil, Cairo')}</dd></div>
-        </dl>
+      <section className="org-teaser" aria-labelledby="org-teaser-title">
+        <div>
+          <h2 id="org-teaser-title">{t('هل تمثّل جهة أو مؤسسة؟', 'Representing an organization?')}</h2>
+          <p>{t('يقدّم المركز استشارات للجهات الحكومية والشركات والمؤسسات في التنظيم والموارد البشرية والإدارة المالية والتحول الرقمي والجودة.', 'The center advises government bodies, companies and institutions on organization, HR, finance, digital transformation and quality.')}</p>
+        </div>
+        <a className="primary-button" href="#organizations">{t('استشارات للمؤسسات', 'Consulting for organizations')}</a>
       </section>
+
+      {contact}
     </div>
   )
 }

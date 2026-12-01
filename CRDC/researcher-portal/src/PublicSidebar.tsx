@@ -5,10 +5,10 @@ import { useI18n } from './i18n'
 // right in Arabic and on the left in English with no extra code (the layout is a CSS grid).
 // Below 1024px the same element becomes an off-canvas drawer: it is rendered once, never twice.
 
-const SECTIONS = ['about', 'requirements', 'fees', 'steps', 'murshid', 'journals', 'consulting', 'contact'] as const
+const SECTIONS = ['about', 'requirements', 'fees', 'steps', 'murshid', 'journals', 'contact'] as const
 type SectionId = (typeof SECTIONS)[number]
 
-const ICONS: Record<SectionId, string> = {
+const ICONS: Record<SectionId | 'consulting', string> = {
   about: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8h.01M11 12h1v5h1',
   requirements: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
   fees: 'M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM3 10h18M16 14h2',
@@ -37,7 +37,6 @@ export default function PublicSidebar() {
     steps: t('الخطوات', 'Steps'),
     murshid: t('مُرشِد', 'Murshid'),
     journals: t('المجلات', 'Journals'),
-    consulting: t('الاستشارات', 'Consulting'),
     contact: t('تواصل', 'Contact'),
   }
 
@@ -142,6 +141,10 @@ export default function PublicSidebar() {
               <span>{labels[id]}</span>
             </a>
           ))}
+          <a className="nav-audience" href="#organizations" onClick={() => setOpen(false)}>
+            <Icon path={ICONS.consulting} />
+            <span>{t('للمؤسسات', 'For organizations')}</span>
+          </a>
         </nav>
         <div className="public-sidebar-actions">
           <a className="public-signin" href="#login" onClick={() => setOpen(false)}>{t('تسجيل الدخول', 'Sign in')}</a>
@@ -152,3 +155,4 @@ export default function PublicSidebar() {
     </>
   )
 }
+

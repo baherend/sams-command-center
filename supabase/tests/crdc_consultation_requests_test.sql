@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(22);
+SELECT plan(27);
 
 INSERT INTO auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) VALUES
   ('d9000000-0000-0000-0000-000000000001','authenticated','authenticated','c9-admin@example.test','',now(),'{}','{}',now(),now()),
@@ -36,20 +36,31 @@ SELECT throws_ok($$SELECT crdc_public.submit_consultation_request('C9 Org','priv
   '22023', 'Invalid contact phone', 'an invalid phone is rejected');
 SELECT is(crdc_public.submit_consultation_request('Bot Org','private','lt50',ARRAY['finance'],'A need of at least twenty characters.','Bot',NULL,'c9-bot@example.test',NULL,true,'http://spam.example'),
   '{"ok": true}'::jsonb, 'a filled honeypot answers ok');
+-- Form v2: phone required; sector and size optional; the job title is ignored.
+SELECT throws_ok($$SELECT crdc_public.submit_consultation_request('C9 Org','private','lt50',ARRAY['finance'],'A need of at least twenty characters.','Name',NULL,'c9-nophone@example.test',NULL,true)$$,
+  '22023', 'Invalid contact phone', 'a phone number is required');
+SELECT is(crdc_public.submit_consultation_request('C9 Small Org',NULL,'',ARRAY['quality'],'A need of at least twenty characters.','Sara Test','Director','c9-optional@example.test','0123 456 7890',true),
+  '{"ok": true}'::jsonb, 'type and size may be left empty');
+SELECT is(crdc_public.submit_consultation_request('C9 Unsure Org',NULL,NULL,ARRAY['unsure'],'We are not sure which area fits our problem.','Ali Test',NULL,'c9-unsure@example.test','01000000001',true),
+  '{"ok": true}'::jsonb, 'an organization may answer "not sure yet"');
+SELECT throws_ok($$SELECT crdc_public.submit_consultation_request('C9 Org',NULL,NULL,ARRAY['unsure','hr'],'A need of at least twenty characters.','Name',NULL,'c9-mixed@example.test','01000000002',true)$$,
+  '22023', NULL, '"not sure yet" cannot be combined with an area');
 SELECT throws_ok($$SELECT count(*) FROM crdc.consultation_requests$$, '42501', NULL, 'visitors cannot read requests');
 SELECT throws_ok($$SELECT crdc.update_consultation_request(1,'won',NULL)$$, '42501', NULL, 'visitors cannot call the admin function');
 RESET ROLE;
 
 SELECT is((SELECT count(*)::int FROM crdc.consultation_requests WHERE contact_email = 'c9-bot@example.test'), 0, 'the honeypot submission was not stored');
+SELECT is((SELECT row(sector, employee_band, contact_role, contact_phone)::text FROM crdc.consultation_requests WHERE contact_email = 'c9-optional@example.test'),
+  row(NULL::text, NULL::text, NULL::text, '01234567890')::text, 'optional fields are stored as empty and the job title is not kept');
 SELECT is((SELECT row(contact_email, contact_phone, org_name, areas, status)::text FROM crdc.consultation_requests WHERE contact_email='c9-client@example.test'),
   row('c9-client@example.test','+201000000000','C9 Ministry',ARRAY['digital','hr'],'new')::text,
   'stored values are normalised: email lower-cased, phone compacted, areas de-duplicated, status new');
 
 -- Per-email limit: 3 per 24 hours.
 SET LOCAL ROLE anon;
-SELECT crdc_public.submit_consultation_request('C9 Ministry','government','250_999',ARRAY['quality'],'Second request with enough characters.','Mona Test',NULL,'c9-client@example.test',NULL,true);
-SELECT crdc_public.submit_consultation_request('C9 Ministry','government','250_999',ARRAY['quality'],'Third request with enough characters.','Mona Test',NULL,'c9-client@example.test',NULL,true);
-SELECT throws_ok($$SELECT crdc_public.submit_consultation_request('C9 Ministry','government','250_999',ARRAY['quality'],'Fourth request with enough characters.','Mona Test',NULL,'C9-CLIENT@example.test',NULL,true)$$,
+SELECT crdc_public.submit_consultation_request('C9 Ministry','government','250_999',ARRAY['quality'],'Second request with enough characters.','Mona Test',NULL,'c9-client@example.test','01000000000',true);
+SELECT crdc_public.submit_consultation_request('C9 Ministry','government','250_999',ARRAY['quality'],'Third request with enough characters.','Mona Test',NULL,'c9-client@example.test','01000000000',true);
+SELECT throws_ok($$SELECT crdc_public.submit_consultation_request('C9 Ministry','government','250_999',ARRAY['quality'],'Fourth request with enough characters.','Mona Test',NULL,'C9-CLIENT@example.test','01000000000',true)$$,
   '54000', NULL, 'a fourth request from the same email within a day is refused');
 RESET ROLE;
 
