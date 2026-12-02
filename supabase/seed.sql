@@ -42,7 +42,7 @@ do $$
 declare
   rs record; k int; v_req bigint; v_created timestamptz; v_age int; v_paid int; v_pages int;
   v_type text; v_opts text[]; v_opt text; v_optc text; v_svc smallint; v_fee smallint;
-  v_items bigint[]; v_item bigint; v_ev_s smallint[]; v_ev_d int[]; s4 int; c int; v_pub boolean;
+  v_items bigint[]; v_item bigint; v_arb_c int; v_ev_s smallint[]; v_ev_d int[]; s4 int; c int; v_pub boolean;
   v_pay bigint; v_cashier uuid; v_staff uuid; v_final smallint; v_seq int := 0; v_pseq int := 0;
   v_journal smallint; v_i int; v_decision text; v_busy uuid; v_other uuid; v_try int;
 begin
@@ -132,11 +132,15 @@ begin
         update crdc.request_items set payment_id = v_pay where request_id = v_req;
       end if;
 
+      v_arb_c := null;   -- completion day of this request's arbitration item, if any
       foreach v_item in array v_items loop
         select f.option_code, f.service_id into v_optc, v_svc
           from crdc.request_items i join crdc.fee_schedule f using (fee_id) where i.item_id = v_item;
         v_pub := (v_svc = 1);
         s4 := v_paid + 1 + (random())::int;
+        if v_optc = 'PUB_PUBLISH' and v_arb_c is not null then
+          s4 := greatest(s4, v_arb_c + 1);   -- publishing follows arbitration when both are in one request
+        end if;
         -- Scenario 2: one reviewer gets most non-statistical items.
         if v_svc = 3 then
           select staff_id into v_staff from crdc.staff_users where role = 'statistician' limit 1;
@@ -159,6 +163,7 @@ begin
         if v_staff = v_busy then
           c := c + (random()*8)::int;          -- Scenario 2: the overloaded reviewer is slower.
         end if;
+        if v_optc = 'PUB_ARBITRATION' then v_arb_c := c; end if;
         v_ev_s := v_ev_s || array[6,7]::smallint[];
         v_ev_d := v_ev_d || array[c, c + 1 + (random()*2)::int];
 
