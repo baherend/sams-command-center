@@ -61,3 +61,12 @@ test('friendlyError maps consultation request errors', () => {
     .toBe('وصلنا أكثر من طلب من هذا البريد اليوم. سيتواصل معك المركز، أو راسله مباشرة.')
   expect(friendlyError({ code: '22023', message: 'Consent is required to contact you' })).toBe('وافق على التواصل معك بخصوص الطلب حتى نتمكن من الرد.')
 })
+
+test('friendlyError explains the publishing-after-arbitration and payment-date rules', () => {
+  const publishing = { code: '23514', message: 'Publishing cannot proceed until arbitration is completed' }
+  const paymentDate = { code: '23514', message: 'Payment date cannot be earlier than the date the payment order was issued' }
+  expect(friendlyError(publishing)).toBe('لا يمكن بدء النشر قبل انتهاء التحكيم. أنهِ بند التحكيم أولًا (تم الانتهاء) ثم أعد المحاولة.')
+  expect(friendlyError(publishing, {}, 'en')).toBe('Publishing cannot start until arbitration is completed. Complete the arbitration item first, then try again.')
+  expect(friendlyError(paymentDate)).toBe('تاريخ السداد لا يمكن أن يسبق تاريخ إصدار إذن الدفع. اختر تاريخ إصدار الإذن أو ما بعده.')
+  expect(friendlyError(paymentDate, {}, 'en')).toBe('The payment date cannot be earlier than the date the payment order was issued. Choose that date or later.')
+})
