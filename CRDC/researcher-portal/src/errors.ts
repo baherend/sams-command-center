@@ -98,6 +98,8 @@ const MESSAGE_MAP: [string, LocalizedText][] = [
   ['Issue does not belong to this journal', { ar: 'العدد المختار لا يتبع هذه المجلة.', en: 'The selected issue does not belong to this journal.' }],
   ['Publication submission not found', { ar: 'بيانات النشر لهذا البند غير موجودة.', en: 'Publication submission record for this item was not found.' }],
   ['Journal not found', { ar: 'المجلة المختارة غير موجودة.', en: 'The selected journal was not found.' }],
+  ['Publishing cannot proceed until arbitration is completed', { ar: 'لا يمكن بدء النشر قبل انتهاء التحكيم. أنهِ بند التحكيم أولًا (تم الانتهاء) ثم أعد المحاولة.', en: 'Publishing cannot start until arbitration is completed. Complete the arbitration item first, then try again.' }],
+  ['Payment date cannot be earlier than the date the payment order was issued', { ar: 'تاريخ السداد لا يمكن أن يسبق تاريخ إصدار إذن الدفع. اختر تاريخ إصدار الإذن أو ما بعده.', en: 'The payment date cannot be earlier than the date the payment order was issued. Choose that date or later.' }],
 ]
 const IDENTITY_CONSTRAINTS = [
   'researchers_national_id_key',
