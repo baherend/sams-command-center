@@ -1,3 +1,4 @@
+import { HeaderControls } from './headerControls'
 import { Suspense, lazy, useEffect, useMemo, useState, useRef } from 'react'
 import { supabase } from './supabase'
 import { UiError, friendlyErrorText, useSingleFlight, type LocalizedText } from './errors'
@@ -511,7 +512,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
 
   return (
     <div className="public-layout staff-layout" dir={dir}>
-      <header className="public-mobilebar researcher-mobilebar">
+      <header className="public-mobilebar researcher-mobilebar staff-mobilebar">
         <button
           ref={menuToggleRef}
           type="button"
@@ -537,6 +538,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
         <div className="staff-top-actions">
           <span className="staff-name">{staffName(staff, lang)}</span>
           <span className="role-badge">{ROLE_NAMES[staff.role][lang]}</span>
+          <HeaderControls />
           <button type="button" className="quiet-button" onClick={onSignOut}>{isEn ? 'Sign Out' : 'تسجيل الخروج'}</button>
         </div>
       </header>
@@ -610,7 +612,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
           <Suspense fallback={<div className="portal-card loading" aria-busy="true"><span className="spinner" /> {t('جارٍ تحميل لوحة التحليلات...', 'Loading analytics...')}</div>}><AnalyticsDashboard /></Suspense>
         ) : view === 'overview' ? (
           <>
-            <div className="portal-heading"><span className="eyebrow">{t('لوحة الموظفين', 'Staff Dashboard')}</span><h1>{isEn ? 'Overview & Statistics' : 'نظرة عامة وإحصائيات'}</h1><p>أرقام مجمّعة عن الطلبات، دون عرض بيانات الباحثين أو تفاصيل طلباتهم.</p></div>
+            <div className="portal-heading"><span className="eyebrow">{t('لوحة الموظفين', 'Staff Dashboard')}</span><h1>{isEn ? 'Overview & Statistics' : 'نظرة عامة وإحصائيات'}</h1><p>{t('أرقام مجمّعة عن الطلبات، دون عرض بيانات الباحثين أو تفاصيل طلباتهم.', 'Aggregated request figures, without exposing researcher personal details or request details.')}</p></div>
             {!canViewOverview ? <div className="portal-card staff-placeholder"><h2>{t('أهلًا،', 'Welcome,')} {staffName(staff, lang)}</h2><p>{t('تابع إدارة الطلبات من التبويب المخصص.', 'Manage requests from the dedicated tab.')}</p></div> : loadingOverview ? <div className="portal-card loading"><span className="spinner" /> {isEn ? 'Loading figures...' : 'جارٍ تحميل الأرقام...'}</div> : error ? <p className="message error" role="alert">{error[lang]}</p> : (
               <>
                 <div className="staff-stat-grid">

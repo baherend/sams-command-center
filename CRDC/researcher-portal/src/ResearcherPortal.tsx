@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+﻿import { HeaderControls } from './headerControls'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from './supabase'
 import { friendlyErrorText, UiError, useSingleFlight, type LocalizedText } from './errors'
@@ -512,7 +513,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
           <img className="brand-seal" src="/brand/crdc-seal-96.webp" width={36} height={36} alt="" />
           <strong>{t('مركز الاستشارات والبحوث والتطوير', 'Consultation, Research & Development Center')}</strong>
         </a>
-        <div className="researcher-top-actions"><span className="welcome-name">{isEn ? 'Welcome,' : 'أهلًا،'} {profile.full_name}</span><button type="button" className="quiet-button" onClick={onSignOut}>{isEn ? 'Sign Out' : 'تسجيل الخروج'}</button></div>
+        <div className="researcher-top-actions"><span className="welcome-name">{isEn ? 'Welcome,' : 'أهلًا،'} {profile.full_name}</span><HeaderControls /><button type="button" className="quiet-button" onClick={onSignOut}>{isEn ? 'Sign Out' : 'تسجيل الخروج'}</button></div>
       </header>
       <div className="public-backdrop" data-open={drawerOpen} onClick={() => setDrawerOpen(false)} aria-hidden="true" />
       <aside ref={sidebarRef} id="researcher-sidebar" className="public-sidebar researcher-sidebar" data-open={drawerOpen}>
