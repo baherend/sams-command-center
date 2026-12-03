@@ -8,6 +8,7 @@ import { targetLabel, toItemTargets, type ItemTarget } from './serviceTarget'
 import AdminSearchSidebar from './AdminSearchSidebar'
 import CashierQueueView from './CashierQueueView'
 import ConsultationQueueView from './ConsultationQueueView'
+import { OPTION_LABELS } from './ResearcherPortal'
 
 type StaffRole = 'admin' | 'reviewer' | 'publication_reviewer' | 'language_reviewer' | 'statistician' | 'digital_transformation_officer' | 'plagiarism_officer' | 'cashier' | 'viewer'
 type StaffProfile = { staff_id: string; full_name: string; full_name_en?: string | null; role: StaffRole; is_active: boolean }
@@ -31,7 +32,7 @@ type QueueRequest = {
 }
 type FileVersion = { request_id: number; version_no: number; storage_path: string; uploaded_at: string }
 type Requester = { researcher_id: string; full_name: string; email: string; applicant_type: 'egyptian' | 'foreign' }
-type RequestItem = { item_id: number; request_id: number; service_id: number; status_id: number; assigned_staff_id: string | null; payment_id?: number | null }
+type RequestItem = { item_id: number; request_id: number; service_id: number; fee_id?: number | null; status_id: number; assigned_staff_id: string | null; payment_id?: number | null }
 type RequestStatus = { status_id: number; code: string; name_ar: string; name_en?: string | null; sort_order: number }
 // Next statuses operational staff may set from each status. Mirrors the transition check in
 // crdc.set_request_item_status (migration 20261127020000); the database stays the authority.
@@ -88,6 +89,25 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
   const [drawerOpen, setDrawerOpen] = useState(false)
   const menuToggleRef = useRef<HTMLButtonElement>(null)
   const sidebarRef = useRef<HTMLElement>(null)
+  // Which fee option (for example arbitration or publishing) each item was requested under.
+  const [optionByFee, setOptionByFee] = useState<Map<number, string>>(new Map())
+  useEffect(() => {
+    let alive = true
+    const client = supabase
+    if (!client) return
+    void (async () => {
+      try {
+        const { data, error: feeError } = await client.schema('crdc').from('fee_schedule').select('fee_id, option_code')
+        if (!alive || feeError) return
+        setOptionByFee(new Map((data ?? []).map((row: { fee_id: number; option_code: string }) => [row.fee_id, row.option_code])))
+      } catch { /* the label is an aid; cards still show the service name */ }
+    })()
+    return () => { alive = false }
+  }, [])
+  const itemOption = (item: { fee_id?: number | null }): string => {
+    const code = item.fee_id != null ? optionByFee.get(item.fee_id) : undefined
+    return code ? (OPTION_LABELS[code]?.[lang] ?? '') : ''
+  }
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -206,7 +226,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
         const requestRows = fetchedRows.slice(0, pageSize)
         const requestIds = requestRows.map((request) => request.request_id)
         const itemPromise = requestIds.length
-          ? supabase.schema('crdc').from('request_items').select('item_id, request_id, service_id, status_id, assigned_staff_id, payment_id').in('request_id', requestIds).order('item_id')
+          ? supabase.schema('crdc').from('request_items').select('item_id, request_id, service_id, fee_id, status_id, assigned_staff_id, payment_id').in('request_id', requestIds).order('item_id')
           : Promise.resolve({ data: [], error: null })
         const filePromise = requestIds.length ? supabase.schema('crdc').from('service_requests').select('request_id, research_file_path').in('request_id', requestIds) : Promise.resolve({ data: [], error: null });
         // Revised versions the researcher sent during revisions; RLS returns only requests this user may read.
@@ -668,7 +688,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
                             {t('إصدار أمر الدفع', 'Issue Payment Order')}
                           </button>
                         </div>}
-                        <div className="admin-item-assignments">{requestItems.map((item) => { const service = serviceById.get(item.service_id); const serviceLabel = service ? pickName(service, lang) : t('خدمة', 'Service'); const itemStatus = statusById.get(item.status_id); const eligibleStaff = assignableStaff.filter((member) => roleMatchesService(member.role, item.service_id)); return (<div className="admin-item-assignment-row" key={item.item_id}><div className="admin-item-assignment-meta"><strong>{serviceLabel}</strong>{itemStatus && <small className="item-status-badge">{pickName(itemStatus, lang)}</small>}<TargetBadge days={centerDays.get(item.item_id)} en={lang === 'en'} /></div><label className="admin-item-assignment-field">{t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')}<select aria-label={t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')} value={item.assigned_staff_id ?? ''} disabled={busyRequest !== null} onChange={(event) => { const staffId = event.target.value; void singleFlight(() => assignItem(request, item, staffId)) }}><option value="">{t('اختر موظفًا نشطًا', 'Select an active staff member')}</option>{eligibleStaff.map((member) => <option value={member.staff_id} key={member.staff_id}>{staffName(member, lang)} · {ROLE_NAMES[member.role][lang]}{workloadText(member.staff_id)}</option>)}</select></label></div>) })}</div>
+                        <div className="admin-item-assignments">{requestItems.map((item) => { const service = serviceById.get(item.service_id); const serviceLabel = service ? pickName(service, lang) : t('خدمة', 'Service'); const itemStatus = statusById.get(item.status_id); const eligibleStaff = assignableStaff.filter((member) => roleMatchesService(member.role, item.service_id)); return (<div className="admin-item-assignment-row" key={item.item_id}><div className="admin-item-assignment-meta"><strong>{serviceLabel}{itemOption(item) ? ` · ${itemOption(item)}` : ''}</strong>{itemStatus && <small className="item-status-badge">{pickName(itemStatus, lang)}</small>}<TargetBadge days={centerDays.get(item.item_id)} en={lang === 'en'} /></div><label className="admin-item-assignment-field">{t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')}<select aria-label={t('تعيين المراجع أو الإحصائي', 'Assign Reviewer or Statistician')} value={item.assigned_staff_id ?? ''} disabled={busyRequest !== null} onChange={(event) => { const staffId = event.target.value; void singleFlight(() => assignItem(request, item, staffId)) }}><option value="">{t('اختر موظفًا نشطًا', 'Select an active staff member')}</option>{eligibleStaff.map((member) => <option value={member.staff_id} key={member.staff_id}>{staffName(member, lang)} · {ROLE_NAMES[member.role][lang]}{workloadText(member.staff_id)}</option>)}</select></label></div>) })}</div>
                         {busyRequest === request.request_id && <span className="assignment-saving">{t('جارٍ حفظ التعيين...', 'Saving assignment...')}</span>}
                       </div>
                     </article>
@@ -699,7 +719,7 @@ export default function StaffConsole({ staff, onSignOut }: { staff: StaffProfile
                 const itemHistory = history.filter((row) => row.item_id === item.item_id)
                 if (!request) return null
                 return <article className="portal-card operational-item" data-testid="assigned-case" data-item-id={item.item_id} key={item.item_id}>
-                  <div className="admin-request-heading"><div><span className="request-type">{serviceLabel ? `${serviceLabel} · ` : ''}{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><h2>{request.work_title} <span className="request-number" dir="ltr">#{request.request_id}</span></h2><TargetBadge days={centerDays.get(item.item_id)} en={lang === 'en'} />{revisedFileWaiting.has(item.item_id) && <span className="revised-badge" data-testid="revised-badge">{t('وصلت نسخة معدّلة جديدة من الباحث', 'New revised version from the researcher')}</span>}</div><span className="request-card-status">{current ? pickName(current, lang) : t('غير محدد', 'Unspecified')}</span><button type="button" className="quiet-button item-toggle" aria-expanded={expandedItemIds.has(item.item_id)} aria-controls={'item-body-' + item.item_id} onClick={() => setExpandedItemIds((prev) => { const next = new Set(prev); if (next.has(item.item_id)) next.delete(item.item_id); else next.add(item.item_id); return next })} aria-label={expandedItemIds.has(item.item_id) ? t('\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Hide details') : t('\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Show details')}></button></div>
+                  <div className="admin-request-heading"><div><span className="request-type">{serviceLabel ? `${serviceLabel}${itemOption(item) ? ` — ${itemOption(item)}` : ''} · ` : ''}{request.work_type === 'thesis' ? t('رسالة علمية', 'Academic Thesis') : t('بحث للنشر', 'Research Paper')}</span><h2>{request.work_title} <span className="request-number" dir="ltr">#{request.request_id}</span></h2><TargetBadge days={centerDays.get(item.item_id)} en={lang === 'en'} />{revisedFileWaiting.has(item.item_id) && <span className="revised-badge" data-testid="revised-badge">{t('وصلت نسخة معدّلة جديدة من الباحث', 'New revised version from the researcher')}</span>}</div><span className="request-card-status">{current ? pickName(current, lang) : t('غير محدد', 'Unspecified')}</span><button type="button" className="quiet-button item-toggle" aria-expanded={expandedItemIds.has(item.item_id)} aria-controls={'item-body-' + item.item_id} onClick={() => setExpandedItemIds((prev) => { const next = new Set(prev); if (next.has(item.item_id)) next.delete(item.item_id); else next.add(item.item_id); return next })} aria-label={expandedItemIds.has(item.item_id) ? t('\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Hide details') : t('\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644', 'Show details')}></button></div>
                   <div id={'item-body-' + item.item_id} className="item-collapse" data-open={expandedItemIds.has(item.item_id) ? 'true' : 'false'} inert={!expandedItemIds.has(item.item_id)}>
                   <div className="item-collapse-inner">
                   <p className="operational-meta">{t('رقم الطلب', 'Request')} <span dir="ltr">#{request.request_id}</span> · {t('البند', 'Item')} <span dir="ltr">#{item.item_id}</span>{researchFileLinks(request)}</p>
