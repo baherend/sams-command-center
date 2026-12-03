@@ -353,25 +353,43 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
     setNotice(channel === 'bank' ? { ar: 'وصل إيصال السداد البنكي للمراجعة، وستظهر لك النتيجة بعد الاعتماد.', en: 'Bank receipt submitted for review; results will appear after verification.' } : { ar: 'وصل إيصال السداد إلى الخزينة، وستظهر لك النتيجة بعد المراجعة.', en: 'Receipt submitted to treasury; results will appear after review.' })
   }
 
-  // A revised file while revisions are requested: upload into the private bucket, then record it.
+  // Upload every selected revision as its own immutable version in the private bucket.
   async function submitRevisedFile(formData: FormData) {
     if (!supabase || !detail) return
-    const file = formData.get('revised_file')
-    if (!(file instanceof File) || file.size === 0) throw new UiError('اختر ملف النسخة المعدّلة أولًا.', 'Please select the revised file first.')
-    const extension = RESEARCH_FILE_TYPES[file.type]
-    if (!extension) throw new UiError('ارفع النسخة المعدّلة بصيغة PDF أو Word.', 'Upload the revised version as PDF or Word.')
-    if (file.size > 20 * 1024 * 1024) throw new UiError('الحد الأقصى لحجم الملف ٢٠ ميجابايت.', 'The file must be 20 MB or smaller.')
+    const files = formData.getAll('revised_files').filter((value): value is File => value instanceof File && value.size > 0)
+    if (!files.length) throw new UiError('اختر ملفًا واحدًا على الأقل للنسخة المعدّلة.', 'Select at least one revised file.')
+    if (files.length > 20) throw new UiError('يمكن إرسال ٢٠ ملفًا كحد أقصى في المرة الواحدة.', 'You can send up to 20 files at a time.')
+    const prepared = files.map((file) => ({ file, extension: RESEARCH_FILE_TYPES[file.type] }))
+    if (prepared.some(({ extension }) => !extension)) throw new UiError('ارفع الملفات بصيغة PDF أو Word فقط.', 'Upload PDF or Word files only.')
+    if (files.some((file) => file.size > 20 * 1024 * 1024)) throw new UiError('الحد الأقصى لحجم كل ملف ٢٠ ميجابايت.', 'Each file must be 20 MB or smaller.')
     const { data: userData, error: userError } = await supabase.auth.getUser()
     if (userError) throw userError
     if (!userData.user) throw new UiError('سجّل الدخول أولًا ثم حاول مرة أخرى.', 'Please sign in first and try again.')
     const requestId = String(detail.request.request_id)
-    const path = `${userData.user.id}/${requestId}/${crypto.randomUUID()}.${extension}`
-    const { error: uploadError } = await supabase.storage.from('research-files').upload(path, file, { contentType: file.type, upsert: false })
-    if (uploadError) throw uploadError
-    const { error: rpcError } = await supabase.schema('crdc').rpc('submit_revised_research_file', { p_request_id: Number(requestId), p_path: path })
-    if (rpcError) throw rpcError
+    let sent = 0
+    for (const { file, extension } of prepared) {
+      const path = `${userData.user.id}/${requestId}/${crypto.randomUUID()}.${extension}`
+      const { error: uploadError } = await supabase.storage.from('research-files').upload(path, file, { contentType: file.type, upsert: false })
+      if (uploadError) {
+        await Promise.all([loadRequestDetail(requestId), loadRequests()])
+        throw sent
+          ? new UiError({ ar: `تم إرسال ${sent} من أصل ${files.length} ملفات. تعذّر إرسال الباقي؛ تحقّق من النسخ المحفوظة قبل إعادة المحاولة.`, en: `${sent} of ${files.length} files were sent. The remaining files failed; check saved versions before retrying.` })
+          : uploadError
+      }
+      const { error: rpcError } = await supabase.schema('crdc').rpc('submit_revised_research_file', { p_request_id: Number(requestId), p_path: path })
+      if (rpcError) {
+        await Promise.all([loadRequestDetail(requestId), loadRequests()])
+        throw sent
+          ? new UiError({ ar: `تم إرسال ${sent} من أصل ${files.length} ملفات. تعذّر تسجيل الملف التالي؛ تحقّق من النسخ المحفوظة قبل إعادة المحاولة.`, en: `${sent} of ${files.length} files were sent. The next file could not be registered; check saved versions before retrying.` })
+          : rpcError
+      }
+      sent += 1
+    }
     await Promise.all([loadRequestDetail(requestId), loadRequests()])
-    setNotice({ ar: 'وصلت النسخة المعدّلة إلى المركز، وستتغير حالة الطلب بعد مراجعتها.', en: 'Your revised version reached the center; the status will change after it is reviewed.' })
+    setNotice({
+      ar: files.length === 1 ? 'وصلت النسخة المعدّلة إلى المركز، وستتغير حالة الطلب بعد مراجعتها.' : `تم إرسال ${files.length} ملفات معدّلة إلى المركز بنجاح، وستظهر جميع النسخ للموظف للمراجعة.`,
+      en: files.length === 1 ? 'Your revised version reached the center; the status will change after it is reviewed.' : `${files.length} revised files reached the center successfully; all versions are available to the reviewer.`,
+    })
   }
 
   const statusById = useMemo(() => new Map(statuses.map((status) => [status.status_id, status])), [statuses])
@@ -707,14 +725,14 @@ function RevisedFileSection({ versions, canSend, onSubmit, onError }: {
     }
   }
   return <section className="revised-file-section" data-testid="revised-file-section">
-    <h3>{t('النسخ المعدّلة', 'Revised Versions')}</h3>
+    <h3>{t('النسخ والملفات المعدّلة', 'Revised Files')}</h3>
     {versions.length > 0 && <ul className="revised-file-list">{versions.map((version) => <li key={version.version_id}>
       <span>{t('النسخة ', 'Version ')}{formatCount(version.version_no, lang)}</span><time>{formatDate(version.uploaded_at, lang)}</time>
     </li>)}</ul>}
     {canSend && <form className="revised-file-form" onSubmit={handleSubmit}>
-      <label>{t('ملف النسخة المعدّلة (PDF أو Word)', 'Revised file (PDF or Word)')}<small>{t('حتى ٢٠ ميجابايت، ولا يطّلع عليه إلا الموظف المكلَّف بطلبك. تبقى النسخ السابقة محفوظة.', 'Up to 20 MB, visible only to the staff assigned to your request. Earlier versions are kept.')}</small>
-        <input name="revised_file" type="file" required accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" /></label>
-      <button className="primary-button" type="submit" disabled={submitting}>{submitting ? t('جارٍ إرسال النسخة...', 'Sending...') : t('إرسال النسخة المعدّلة', 'Send Revised Version')}</button>
+      <label>{t('ارفع الملفات بعد تنفيذ التعديلات (PDF أو Word)', 'Upload the revised files (PDF or Word)')}<small>{t('يمكنك اختيار عدة ملفات في المرة الواحدة. الحد الأقصى ٢٠ ميجابايت لكل ملف. لا يطّلع عليها إلا الموظف المكلَّف بطلبك، وتبقى جميع النسخ السابقة محفوظة.', 'Select multiple files at once. Maximum 20 MB per file. Only the staff assigned to your request can access them; all previous versions are kept.')}</small>
+        <input name="revised_files" type="file" required multiple accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" /></label>
+      <button className="primary-button" type="submit" disabled={submitting}>{submitting ? t('جارٍ إرسال الملفات...', 'Sending files...') : t('إرسال الملفات المعدّلة', 'Send Revised Files')}</button>
     </form>}
   </section>
 }
