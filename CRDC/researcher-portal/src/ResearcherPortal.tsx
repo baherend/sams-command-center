@@ -1,4 +1,5 @@
 ﻿import { HeaderControls } from './headerControls'
+import { paymentOrderDate } from './paymentDates'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from './supabase'
@@ -609,7 +610,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
                     {payment.receipt_status === 'rejected' && payment.rejection_reason && <p className="message error receipt-rejection-reason">{t('سبب الرفض:', 'Rejection reason:')} {payment.rejection_reason}</p>}
                     {payment.receipt_status === 'pending_review' && payment.receipt_no && <p>{t('رقم الإيصال: ', 'Receipt No.: ')}<Ltr>{payment.receipt_no}</Ltr></p>}
                     {payment.receipt_status === 'verified' && payment.paid_at && <p>{t('تاريخ السداد:', 'Paid on:')} {formatDate(payment.paid_at, lang)}</p>}
-                    {canSubmitReceipt && <PaymentReceiptForm payment={payment} items={paymentItems} services={detail.services} onSubmit={submitPaymentReceipt} onError={(message) => setError(message)} />}
+                    {canSubmitReceipt && <PaymentReceiptForm payment={payment} items={paymentItems} services={detail.services} minPaidAt={paymentOrderDate(detail.history, detail.statuses.find((status) => status.code === 'PAYMENT_ORDER')?.status_id, paymentItems.map((item) => item.item_id))} onSubmit={submitPaymentReceipt} onError={(message) => setError(message)} />}
                   </section>
                 })}
                 {!detail.items.length && <p className="empty-state">{t('لا توجد خدمات مرتبطة بهذا الطلب.', 'No service items linked to this request.')}</p>}
@@ -735,12 +736,14 @@ function PaymentReceiptForm({
   payment,
   items,
   services,
+  minPaidAt,
   onSubmit,
   onError,
 }: {
   payment: PaymentRow
   items: ItemRow[]
   services: Service[]
+  minPaidAt: string | null
   onSubmit: (payment: PaymentRow, formData: FormData) => Promise<void>
   onError: (message: LocalizedText | null) => void
 }) {
@@ -751,6 +754,11 @@ function PaymentReceiptForm({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
+    const chosenDate = String(new FormData(form).get('paid_at') ?? '')
+    if (minPaidAt && chosenDate && chosenDate < minPaidAt) {
+      onError({ ar: 'تاريخ السداد لا يمكن أن يسبق تاريخ إصدار إذن الدفع. اختر تاريخ إصدار الإذن أو ما بعده.', en: 'The payment date cannot be earlier than the date the payment order was issued. Choose that date or later.' })
+      return
+    }
     setSubmitting(true)
     onError(null)
     try {
@@ -771,7 +779,7 @@ function PaymentReceiptForm({
       {payment.currency === 'USD' ? <option value="bank">{t('البنك', 'Bank')}</option> : <option value="treasury">{t('الخزينة', 'Treasury')}</option>}
     </select></label>
     <label>{t('رقم الإيصال', 'Receipt Number')}<input name="receipt_no" required maxLength={100} autoComplete="off" /></label>
-    <label>{t('تاريخ السداد', 'Payment Date')}<input name="paid_at" type="date" required max={new Date().toISOString().slice(0, 10)} /></label>
+    <label>{t('تاريخ السداد', 'Payment Date')}<input name="paid_at" type="date" required min={minPaidAt ?? undefined} max={new Date().toISOString().slice(0, 10)} /></label>
     <label>صورة أو ملف الإيصال<input name="receipt_file" type="file" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" /><small>PDF أو JPG أو PNG، بحد أقصى ٥ ميجابايت.</small></label>
     <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'جارٍ رفع الإيصال...' : 'إرسال الإيصال للمراجعة'}</button>
   </form>
