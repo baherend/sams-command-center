@@ -1,5 +1,5 @@
 ﻿import { HeaderControls } from './headerControls'
-import { paymentOrderDate } from './paymentDates'
+import { cairoToday, paymentOrderDate } from './paymentDates'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from './supabase'
@@ -331,7 +331,7 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
     const extension = extensions[file.type]
     if (!extension) throw new UiError('ارفع الإيصال بصيغة PDF أو JPG أو PNG.', 'Upload the receipt in PDF, JPG, or PNG format.')
     if (!receiptNo || receiptNo.length > 100) throw new UiError('أدخل رقم الإيصال في حدود ١٠٠ حرف.', 'Enter a receipt number within 100 characters.')
-    if (!paidAt || paidAt > new Date().toISOString().slice(0, 10)) throw new UiError('اختر تاريخ سداد صحيحًا.', 'Please select a valid payment date.')
+    if (!paidAt || paidAt > cairoToday()) throw new UiError('اختر تاريخ سداد صحيحًا.', 'Please select a valid payment date.')
 
     const { data: userData, error: userError } = await supabase.auth.getUser()
     if (userError) throw userError
@@ -779,7 +779,7 @@ function PaymentReceiptForm({
       {payment.currency === 'USD' ? <option value="bank">{t('البنك', 'Bank')}</option> : <option value="treasury">{t('الخزينة', 'Treasury')}</option>}
     </select></label>
     <label>{t('رقم الإيصال', 'Receipt Number')}<input name="receipt_no" required maxLength={100} autoComplete="off" /></label>
-    <label>{t('تاريخ السداد', 'Payment Date')}<input name="paid_at" type="date" required min={minPaidAt ?? undefined} max={new Date().toISOString().slice(0, 10)} /></label>
+    <label>{t('تاريخ السداد', 'Payment Date')}<input name="paid_at" type="date" required min={minPaidAt ?? undefined} max={cairoToday()} /></label>
     <label>صورة أو ملف الإيصال<input name="receipt_file" type="file" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" /><small>PDF أو JPG أو PNG، بحد أقصى ٥ ميجابايت.</small></label>
     <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'جارٍ رفع الإيصال...' : 'إرسال الإيصال للمراجعة'}</button>
   </form>

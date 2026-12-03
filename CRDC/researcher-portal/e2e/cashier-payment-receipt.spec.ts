@@ -1,5 +1,6 @@
 ﻿import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
+import { cairoToday } from '../src/paymentDates'
 
 const supabaseUrl = process.env.SUPABASE_URL!
 const anonKey = process.env.SUPABASE_ANON_KEY!
@@ -86,7 +87,7 @@ test('researcher uploads a receipt and cashier approval records PAID', async ({ 
   await expect(receiptCard.getByLabel('قناة السداد').locator('option')).toHaveCount(1)
   await receiptCard.getByLabel('قناة السداد').selectOption('treasury')
   await receiptCard.getByLabel('رقم الإيصال').fill(`R4-RECEIPT-${runId}`)
-  await receiptCard.getByLabel('تاريخ السداد').fill(new Date().toISOString().slice(0, 10))
+  await receiptCard.getByLabel('تاريخ السداد').fill(cairoToday())
   await receiptCard.getByLabel('صورة أو ملف الإيصال').setInputFiles({
     name: 'receipt.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\nsynthetic receipt proof\n%%EOF'),
   })
