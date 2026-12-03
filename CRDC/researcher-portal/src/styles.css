@@ -1247,3 +1247,30 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
 .workload-balance h3{font-size:14px;margin:0 0 8px}
 .workload-balance li.is-unbalanced strong{color:#9a5b00}
 [data-theme="dark"] .workload-balance li.is-unbalanced strong{color:#f5b85c}
+
+/* Staff header: name + role badge pinned to the end; admin search starts at the inline-start edge */
+.staff-top-actions{margin-inline-start:auto}
+.admin-search-sidebar{margin-inline-start:0}
+/* Staff shell: header and content share one gutter, so their edges always line up */
+:root{--staff-gutter:max(clamp(20px,4.2vw,80px),calc((100vw - 1600px)/2))}
+main.page-shell.staff-shell{max-width:none;margin-inline:0;padding-inline:var(--staff-gutter)}
+header.staff-mobilebar{padding-inline:var(--staff-gutter)}
+main.staff-shell .admin-search-sidebar{margin-block-start:16px}
+
+/* Staff header: language and theme toggles live in the header, after the role badge */
+.header-controls{display:flex;align-items:center;gap:8px}
+.header-controls .theme-toggle-fab{padding:.4rem .8rem;box-shadow:none;background:transparent;border-color:var(--line,rgba(21,62,94,.2))}
+header.staff-mobilebar{padding-block:10px;min-height:64px}
+header.staff-mobilebar .staff-top-actions{display:flex;align-items:center;gap:12px}
+@media(max-width:700px){
+  header.staff-mobilebar{flex-wrap:wrap;row-gap:8px}
+  header.staff-mobilebar .staff-top-actions{flex:1 0 100%;justify-content:flex-end;gap:8px}
+  .header-controls .theme-toggle-fab{padding:.35rem .65rem;font-size:.75rem}
+}
+
+/* Researcher header: name, language and theme toggles, then sign out, same order as the staff header */
+.researcher-top-actions{margin-inline-start:auto;gap:12px}
+@media(max-width:700px){
+  header.researcher-mobilebar{flex-wrap:wrap;row-gap:8px}
+  header.researcher-mobilebar .researcher-top-actions{flex:1 0 100%;justify-content:flex-end;gap:8px}
+}
