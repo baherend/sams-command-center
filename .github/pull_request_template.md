@@ -22,7 +22,7 @@
 ## قبل ما تطلب مراجعة
 - [ ] مفيش داتا حقيقية (أسماء، موضوعات معاملات، صور أوراق) في الـ PR
 - [ ] مفيش باسورد أو مفتاح أو connection string
-- [ ] لو في Supabase SQL: اتطبقت migrations على قاعدة محلية فاضية ونجح `supabase test db`
+- [ ] لو في Supabase SQL: اتطبقت migrations على قاعدة محلية فاضية ونجح `supabase test db` (أو نجح `crdc-sql-tests` في الـ CI)
 - [ ] لو في Supabase SQL: migration جديدة في `supabase/migrations/`؛ لو SQL لنظام تاني، الملف الجديد في `database/`
 - [ ] ماعدّلتش ملف SQL سبق تنفيذه
-- [ ] حدّثت `docs/` لو الأسماء أو التصميم اتغيّر
+- [ ] راجعت `README.md` وحدّثته لو غيّرت وظيفة أو جدول أو أمر أو اسم بيئة (وحدّثت `CRDC/docs/database/` لو التصميم اتغيّر)

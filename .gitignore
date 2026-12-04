@@ -45,3 +45,10 @@ skills-lock.json
 
 .claude/
 skills-lock.json
+
+# build-with-ai exports and local-only files
+.buildwithai/
+BUILD_LOG.md
+README.ai.md
+docs/01-discovery.md
+README_SAMS_Dashboard.md

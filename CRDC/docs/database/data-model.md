@@ -25,6 +25,10 @@ The current model permits a payment to be linked to one or more service items in
 | | request_status_history | Append-only status events for each service item |
 | | payments | Payment orders and receipts associated with a request |
 | Publication | publication_submissions | Journal, issue, language, and editorial decision for publication items |
+| Operations & support | consultation_requests | Consulting requests from organizations, submitted through the public form; read by admins only |
+| | research_file_versions | Revised research files sent while an item is in REVISIONS; append-only |
+| | audit_log | Append-only audit trail with per-table safe-column allow-lists; admin read-only |
+| | notification_outbox | Status-change email queue (service_role only); prototype, not deployed |
 
 ## Main relationships
 
