@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { normalizeNationalIdInput } from '../src/nationalIdInput.ts'
+import { identityConstraintMessage } from '../src/identityErrors.ts'
 import {
   normalizeDigits,
   validateNationalId,
@@ -106,6 +107,26 @@ test('form helper normalizes digits exactly like the shared validator', () => {
     normalizeNationalIdInput(toDigits('30001010100114', ARABIC_INDIC)),
     '30001010100114',
   )
+})
+
+test('identity constraints map to distinct, specific messages', () => {
+  const dup = identityConstraintMessage('researchers_national_id_key')
+  const fmt = identityConstraintMessage('researchers_national_id_format')
+  const pass = identityConstraintMessage('researchers_passport_nationality_key')
+  assert.ok(dup && fmt && pass)
+  if (dup && fmt && pass) {
+    assert.match(dup.en, /already registered/i)
+    assert.match(fmt.en, /14 digits/i)
+    assert.match(pass.en, /passport/i)
+    assert.equal(new Set([dup.ar, fmt.ar, pass.ar]).size, 3)
+    for (const m of [dup, fmt, pass]) {
+      assert.ok(m.ar.length > 10 && m.en.length > 10)
+    }
+  }
+})
+
+test('unknown constraint returns undefined', () => {
+  assert.equal(identityConstraintMessage('some_other_constraint'), undefined)
 })
 
 if (failures.length) {
