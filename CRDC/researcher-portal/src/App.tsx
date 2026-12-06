@@ -1,3 +1,4 @@
+import { normalizeNationalIdInput } from './nationalIdInput'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
@@ -278,7 +279,7 @@ export default function App() {
           full_name: String(form.get('full_name') ?? '').trim(),
           applicant_type: applicantType,
           nationality: applicantType === 'foreign' ? String(form.get('nationality') ?? '').trim() : null,
-          national_id: applicantType === 'egyptian' ? String(form.get('national_id') ?? '').trim() : null,
+          national_id: applicantType === 'egyptian' ? normalizeNationalIdInput(String(form.get('national_id') ?? '')) : null,
           passport_no: applicantType === 'foreign' ? String(form.get('passport_no') ?? '').trim() : null,
           degree_id: Number.isFinite(degreeId) && degreeId > 0 ? degreeId : null,
           specialty: String(form.get('specialty') ?? '').trim() || null,
@@ -461,7 +462,7 @@ export default function App() {
                 <label>{t('فئة الباحث', 'Applicant Category')}<select name="applicant_type" value={profileApplicantType} onChange={(event) => setProfileApplicantType(event.target.value as 'egyptian' | 'foreign')}><option value="egyptian">{t('مصري', 'Egyptian')}</option><option value="foreign">{t('وافد', 'International / Foreign')}</option></select></label>
                 <div className="two-fields">
                   {profileApplicantType === 'egyptian' ? (
-                    <label>{t('الرقم القومي', 'National ID')}<input name="national_id" inputMode="numeric" pattern="[23][0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[0-9]{7}" minLength={14} maxLength={14} required placeholder={t('١٤ رقمًا', '14 digits')} /></label>
+                    <label>{t('الرقم القومي', 'National ID')}<input name="national_id" inputMode="numeric" dir="ltr" pattern="[23][0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[0-9]{7}" minLength={14} maxLength={14} required placeholder={t('١٤ رقمًا', '14 digits')} onInput={(event) => { const input = event.currentTarget; const normalized = normalizeNationalIdInput(input.value); if (input.value !== normalized) input.value = normalized }} /></label>
                   ) : (
                     <>
                       <label>{t('رقم جواز السفر', 'Passport Number')}<input name="passport_no" minLength={3} required placeholder={t('رقم الجواز', 'Passport No.')} /></label>
