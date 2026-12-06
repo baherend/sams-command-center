@@ -17,7 +17,7 @@ async function createResearcher(email: string) {
     auth_user_id: data.user.id,
     full_name: 'باحث جولة خمسة',
     applicant_type: 'egyptian',
-    national_id: `2900101${String(Date.now()).slice(-7)}`,
+    national_id: `290010101${String(Date.now()).slice(-5)}`,
     degree_id: 1,
     specialty: 'قبل التعديل',
     email,
