@@ -72,11 +72,24 @@ select throws_ok(
 );
 select is((select count(*)::integer from crdc.staff_users where staff_id=current_setting('test.r3b.admin_a')::uuid and is_active and role='admin'::text),1,'failed last-admin changes leave the administrator intact');
 
--- Exercise safe payment and request-item auditing with an existing synthetic
--- request. The chosen request has a single currency by schema design.
+-- Exercise safe payment and request-item auditing with a request that has no
+-- payment yet. The test creates its own: the synthetic seed is random, and on some
+-- days it contains no such request. The request has a single currency by schema design.
+insert into crdc.researchers (researcher_id, auth_user_id, full_name, applicant_type, national_id, degree_id, email)
+values ('10000000-0000-0000-0000-000000000b06'::uuid,'00000000-0000-0000-0000-000000000b06'::uuid,'R3B PRIVATE RESEARCHER'::text,'egyptian'::text,'29001010102199'::text,1,'r3b-researcher@example.test'::text);
+insert into crdc.service_requests (researcher_id, work_type, work_title, page_count)
+values ('10000000-0000-0000-0000-000000000b06'::uuid,'paper'::text,'R3B AUDIT FIXTURE'::text,20);
+insert into crdc.request_items (request_id, fee_id, status_id, amount_due)
+select sr.request_id, f.fee_id, st.status_id, crdc.calc_fee(f.fee_id, sr.page_count)
+from crdc.service_requests sr
+join crdc.fee_schedule f on f.fee_id = (select min(fee_id) from crdc.fee_schedule where applicant_type = 'egyptian')
+join crdc.request_statuses st on st.code = 'SUBMITTED'
+where sr.work_title = 'R3B AUDIT FIXTURE';
+
 with target_request as (
   select sr.request_id, i.currency, sum(i.amount_due)::numeric(10,2) as amount
   from crdc.service_requests sr join crdc.request_items i using (request_id)
+  where sr.work_title = 'R3B AUDIT FIXTURE'
   group by sr.request_id,i.currency
   having bool_and(i.payment_id is null)
   order by sr.request_id limit 1
