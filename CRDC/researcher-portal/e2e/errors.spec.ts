@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { friendlyError } from '../src/errors'
+import { identityConstraintMessage } from '../src/identityErrors'
 
 const invalidData = 'هذه البيانات غير مقبولة. راجعها وحاول مرة أخرى.'
 
@@ -12,9 +13,14 @@ test('friendlyError maps specific authorization messages before broad matches', 
 
 test('friendlyError shows the identity message only for identity constraints', () => {
   const identityMessage = 'تعذّر حفظ هذه البيانات. راجع البيانات المدخلة، وإذا كنت متأكدًا من صحتها فتواصل مع إدارة المركز.'
+  const seen = new Set<string>()
   for (const constraint of ['researchers_national_id_key', 'researchers_passport_nationality_key', 'researchers_national_id_format']) {
-    expect(friendlyError({ code: '23514', message: 'database rejected input', details: `constraint ${constraint}` })).toBe(identityMessage)
+    const result = friendlyError({ code: '23514', message: 'database rejected input', details: `constraint ${constraint}` })
+    expect(result).toBe(identityConstraintMessage(constraint)!.ar)
+    expect(result).not.toBe(identityMessage)
+    seen.add(result)
   }
+  expect(seen.size).toBe(3)
   expect(friendlyError({ code: '23505', message: 'duplicate key', constraint: 'some_other_unique_key' })).toBe(invalidData)
   expect(friendlyError({ code: '23514', message: 'some other check constraint failed' })).toBe(invalidData)
 })

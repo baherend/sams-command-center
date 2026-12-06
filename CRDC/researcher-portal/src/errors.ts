@@ -1,3 +1,4 @@
+import { IDENTITY_CONSTRAINT_NAMES, identityConstraintMessage } from './identityErrors'
 import { useCallback, useRef } from 'react'
 
 export type LocalizedText = { ar: string; en: string }
@@ -101,16 +102,6 @@ const MESSAGE_MAP: [string, LocalizedText][] = [
   ['Publishing cannot proceed until arbitration is completed', { ar: 'لا يمكن بدء النشر قبل انتهاء التحكيم. أنهِ بند التحكيم أولًا (تم الانتهاء) ثم أعد المحاولة.', en: 'Publishing cannot start until arbitration is completed. Complete the arbitration item first, then try again.' }],
   ['Payment date cannot be earlier than the date the payment order was issued', { ar: 'تاريخ السداد لا يمكن أن يسبق تاريخ إصدار إذن الدفع. اختر تاريخ إصدار الإذن أو ما بعده.', en: 'The payment date cannot be earlier than the date the payment order was issued. Choose that date or later.' }],
 ]
-const IDENTITY_CONSTRAINTS = [
-  'researchers_national_id_key',
-  'researchers_passport_nationality_key',
-  'researchers_national_id_format',
-]
-const IDENTITY_MESSAGE_MAP: [string, LocalizedText][] = [
-  ['researchers_national_id_key', IDENTITY_MESSAGE],
-  ['researchers_passport_nationality_key', IDENTITY_MESSAGE],
-  ['researchers_national_id_format', IDENTITY_MESSAGE],
-]
 
 const CODE_MAP: Record<string, LocalizedText> = {
   '23502': { ar: 'توجد بيانات مطلوبة ناقصة. استكملها وحاول مرة أخرى.', en: 'Required fields are missing. Please complete them and try again.' },
@@ -148,8 +139,8 @@ export function friendlyErrorText(error: unknown, codeOverrides: Record<string, 
   const code = typeof e.code === 'string' ? e.code : ''
   const diagnostic = [message, String(e.details ?? ''), String(e.hint ?? ''), String(e.constraint ?? '')].join(' ')
 
-  const identityConstraint = IDENTITY_CONSTRAINTS.find((constraint) => diagnostic.includes(constraint))
-  if (identityConstraint) return IDENTITY_MESSAGE_MAP.find(([constraint]) => constraint === identityConstraint)![1]
+  const identityConstraint = IDENTITY_CONSTRAINT_NAMES.find((constraint) => diagnostic.includes(constraint))
+  if (identityConstraint) return identityConstraintMessage(identityConstraint) ?? IDENTITY_MESSAGE
 
   const byMessage = MESSAGE_MAP.find(([needle]) => diagnostic.includes(needle))
   if (byMessage) return byMessage[1]
