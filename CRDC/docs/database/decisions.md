@@ -13,6 +13,8 @@ This file records decisions and open items so contributors do not treat assumpti
 | Currency reporting | Show EGP and USD totals separately in the administration dashboard. | User decision |
 | Consultancy | Keep the service inactive until the center supplies details. | No service details received |
 | Real data | Use fictional sample data only in GitHub and development environments. Never commit personal researcher data, credentials, or private documents. | User decision and public repository |
+| Publishing after arbitration | In one request, the publishing item cannot start (`IN_PROGRESS` or later) until the arbitration item is `COMPLETED` or `DELIVERED`. Publishing requested alone is independent. Both items reach `PAID` together (one payment). | Project owner decision 2026-12-02; consistent with the procedural guides (the acceptance statement is issued on acceptance) |
+| Payment date | A payment date cannot be earlier than the Cairo calendar date on which the payment order was issued, and cannot be after today in Cairo. | Procedural guides (payment order first, then payment, then receipt); project owner decision 2026-12-02 |
 
 ## Assumptions awaiting confirmation
 
@@ -23,6 +25,7 @@ This file records decisions and open items so contributors do not treat assumpti
 | Installments | Partial payment of one service item is not supported in the current draft. | Mr. Nader |
 | Journal calendar | Do not treat the issue frequency or deadline seed values as confirmed. Store only verified issues and deadlines. | Journal sites / center |
 | Publication acceptance | Whether postgraduate offices accept the center's acceptance letter or require a published paper remains open. | Mr. Nader |
+| Rejected arbitration | When the referee rejects a paper in a request that has both arbitration and publishing, the publishing item stays blocked. Open: close the request and cancel publishing without refund, allow revision and re-arbitration without new fees, or require new fees to resubmit. Question sent to Mr. Nader on 2026-12-03, no answer yet. | Mr. Nader |
 | Staff visibility | Current RLS lets all active staff roles read operational rows. Confirm whether viewer/cashier roles should see researcher identifiers and all receipt details. | CRDC team |
 
 Update this file when the center or team confirms an open item. Add the date and source of the confirmation.
