@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { normalizeNationalIdInput } from '../src/nationalIdInput.ts'
 import {
   normalizeDigits,
   validateNationalId,
@@ -92,6 +93,19 @@ test('rejects birth date in the future', () => {
 
 test('rejects unknown governorate code', () => {
   assert.deepEqual(validateNationalId(make('2', '900101', '99', '0011'), { today: TODAY }), { ok: false, reason: 'governorate' })
+})
+
+test('form helper normalizes digits exactly like the shared validator', () => {
+  const samples = ['30001010100114', ' 3000 1010 1001 14 ', '', 'abc']
+  for (const s of samples) {
+    for (const v of [s, toDigits(s, ARABIC_INDIC), toDigits(s, PERSIAN)]) {
+      assert.equal(normalizeNationalIdInput(v), normalizeDigits(v))
+    }
+  }
+  assert.equal(
+    normalizeNationalIdInput(toDigits('30001010100114', ARABIC_INDIC)),
+    '30001010100114',
+  )
 })
 
 if (failures.length) {
