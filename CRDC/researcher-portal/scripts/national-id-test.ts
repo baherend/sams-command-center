@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import {
+  normalizeDigits,
+  validateNationalId,
+} from '../../../supabase/functions/_shared/national-id.ts'
+
+// Synthetic IDs only: century + yymmdd + governorate + 4-digit serial (last = gender) + check digit
+const make = (c: string, ymd: string, gov: string, serial: string, chk = '4') =>
+  `${c}${ymd}${gov}${serial}${chk}`
+
+const ARABIC_INDIC = 0x0660
+const PERSIAN = 0x06f0
+const toDigits = (s: string, base: number) =>
+  s.replace(/\d/g, (d) => String.fromCharCode(base + Number(d)))
+
+const TODAY = new Date('2026-12-06T00:00:00Z')
+const failures: string[] = []
+
+function test(name: string, fn: () => void) {
+  try {
+    fn()
+    console.log(`ok   - ${name}`)
+  } catch (e) {
+    failures.push(name)
+    console.log(`FAIL - ${name}\n       ${(e as Error).message}`)
+  }
+}
+
+test('normalizeDigits converts Arabic-Indic and Persian digits and strips spaces', () => {
+  assert.equal(normalizeDigits(toDigits('30001010100114', ARABIC_INDIC)), '30001010100114')
+  assert.equal(normalizeDigits(toDigits('30001010100114', PERSIAN)), '30001010100114')
+  assert.equal(normalizeDigits(' 3000 1010 1001 14 '), '30001010100114')
+})
+
+test('valid male born 2000 in Cairo', () => {
+  const r = validateNationalId(make('3', '000101', '01', '0011'), { today: TODAY })
+  assert.deepEqual(r, {
+    ok: true,
+    nationalId: '30001010100114',
+    birthDate: '2000-01-01',
+    governorateCode: '01',
+    gender: 'male',
+  })
+})
+
+test('valid female born 1990 in Alexandria', () => {
+  const r = validateNationalId(make('2', '900101', '02', '0012'), { today: TODAY })
+  assert.ok(r.ok)
+  if (r.ok) {
+    assert.equal(r.birthDate, '1990-01-01')
+    assert.equal(r.gender, 'female')
+    assert.equal(r.governorateCode, '02')
+  }
+})
+
+test('accepts Arabic-Indic digits after normalization', () => {
+  const r = validateNationalId(toDigits('30001010100114', ARABIC_INDIC), { today: TODAY })
+  assert.ok(r.ok)
+})
+
+test('governorate 88 (born abroad) is accepted', () => {
+  assert.ok(validateNationalId(make('2', '900101', '88', '0011'), { today: TODAY }).ok)
+})
+
+test('Feb 29: 2000 is leap (accepted), 1900 is not (rejected)', () => {
+  assert.ok(validateNationalId(make('3', '000229', '01', '0011'), { today: TODAY }).ok)
+  const bad = validateNationalId(make('2', '000229', '01', '0011'), { today: TODAY })
+  assert.deepEqual(bad, { ok: false, reason: 'date' })
+})
+
+test('rejects wrong length', () => {
+  assert.deepEqual(validateNationalId('3000101010011', { today: TODAY }), { ok: false, reason: 'length' })
+  assert.deepEqual(validateNationalId('300010101001144', { today: TODAY }), { ok: false, reason: 'length' })
+})
+
+test('rejects letters and symbols', () => {
+  assert.deepEqual(validateNationalId('3000101010011a', { today: TODAY }), { ok: false, reason: 'format' })
+})
+
+test('rejects century digit other than 2 or 3', () => {
+  assert.deepEqual(validateNationalId(make('4', '000101', '01', '0011'), { today: TODAY }), { ok: false, reason: 'century' })
+})
+
+test('rejects invalid month or day', () => {
+  assert.deepEqual(validateNationalId(make('2', '901301', '01', '0011'), { today: TODAY }), { ok: false, reason: 'date' })
+  assert.deepEqual(validateNationalId(make('2', '900230', '01', '0011'), { today: TODAY }), { ok: false, reason: 'date' })
+})
+
+test('rejects birth date in the future', () => {
+  assert.deepEqual(validateNationalId(make('3', '301231', '01', '0011'), { today: TODAY }), { ok: false, reason: 'future' })
+})
+
+test('rejects unknown governorate code', () => {
+  assert.deepEqual(validateNationalId(make('2', '900101', '99', '0011'), { today: TODAY }), { ok: false, reason: 'governorate' })
+})
+
+if (failures.length) {
+  console.log(`\n${failures.length} test(s) failed`)
+  process.exit(1)
+}
+console.log('\nall national-id tests passed')
