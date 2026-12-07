@@ -3,7 +3,7 @@
 // Privacy: no national ID, passport, amounts, work title or staff notes. The email says what changed
 // and links to the portal; the details are read there after signing in.
 
-export type StatusEvent = 'PAYMENT_ORDER' | 'REVISIONS' | 'COMPLETED' | 'DELIVERED' | 'PUB_ACCEPTED' | 'PUB_REJECTED'
+export type StatusEvent = 'PAYMENT_ORDER' | 'REVISIONS' | 'COMPLETED' | 'DELIVERED' | 'PUB_ACCEPTED' | 'PUB_REJECTED' | 'RECEIPT_REJECTED'
 
 export type EmailInput = {
   event: StatusEvent
@@ -23,10 +23,10 @@ type Copy = { subject: string; heading: string; body: string; action: string }
 const COPY: Record<StatusEvent, { ar: Copy; en: Copy }> = {
   PAYMENT_ORDER: {
     ar: { subject: 'صدر أمر دفع لطلبك', heading: 'صدر أمر دفع لطلبك',
-      body: 'أصدر المركز أمر دفع لهذه الخدمة. يُرجى سداد الرسوم عبر قناة السداد المحددة في البوابة، ثم رفع صورة الإيصال من صفحة الطلب.',
+      body: 'أصدر المركز أمر دفع لهذه الخدمة. يُرجى سداد الرسوم عبر قناة السداد المحددة في البوابة، ثم رفع صورة الإيصال من صفحة الطلب. يبدأ تنفيذ الخدمة بعد التحقق من الإيصال، لذا يُفضَّل رفعه في أقرب وقت.',
       action: 'عرض أمر الدفع' },
     en: { subject: 'A payment order was issued for your request', heading: 'A payment order was issued',
-      body: 'The center issued a payment order for this service. Please pay through the channel shown in the portal, then upload the receipt from the request page.',
+      body: 'The center issued a payment order for this service. Please pay through the channel shown in the portal, then upload the receipt from the request page. Work on the service starts once the receipt is verified, so please upload it soon.',
       action: 'View payment order' },
   },
   REVISIONS: {
@@ -60,6 +60,14 @@ const COPY: Record<StatusEvent, { ar: Copy; en: Copy }> = {
     en: { subject: 'The editorial decision on your paper', heading: 'The editorial decision on your paper',
       body: 'The editorial board decided not to accept the paper for publication in the journal. The details are on the request page; contact the center with any questions.',
       action: 'View the decision' },
+  },
+  RECEIPT_REJECTED: {
+    ar: { subject: 'لم يُقبل إيصال السداد', heading: 'لم يُقبل إيصال السداد',
+      body: 'راجعت الخزينة إيصال السداد ولم تقبله. يُرجى قراءة سبب الرفض في صفحة الطلب ثم رفع إيصال صحيح، إذ لا يبدأ تنفيذ الخدمة قبل التحقق من الإيصال.',
+      action: 'رفع إيصال جديد' },
+    en: { subject: 'Your payment receipt was not accepted', heading: 'Your payment receipt was not accepted',
+      body: 'The treasury reviewed your payment receipt and did not accept it. Please read the reason on the request page and upload a valid receipt; work on the service starts only after the receipt is verified.',
+      action: 'Upload a new receipt' },
   },
   DELIVERED: {
     ar: { subject: 'تم تسليم الخدمة', heading: 'تم تسليم الخدمة',
