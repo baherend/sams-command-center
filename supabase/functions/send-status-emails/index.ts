@@ -1,12 +1,15 @@
 // Sends queued status-change emails (crdc.notification_outbox) through Resend.
 //
-// Invoke on a schedule (every minute or two) with the service_role key, e.g. from pg_cron + pg_net
-// or a Supabase scheduled function. Each run claims up to BATCH emails, sends them, and records the
+// Invoke on a schedule (every minute or two) with a shared secret (CRON_TOKEN), e.g. from
+// pg_cron + pg_net. Each run claims up to BATCH emails, sends them, and records the
 // result; failures are retried up to 5 times by the database. Delivery is at-least-once: if the
 // function stops after the provider accepted an email but before it is marked sent, it can be sent
 // again after 10 minutes.
 //
+// Deploy with --no-verify-jwt: callers authenticate with CRON_TOKEN, not a Supabase JWT.
+//
 // Secrets (supabase secrets set ...):
+//   CRON_TOKEN       required; at least 32 characters; the caller sends it as "Authorization: Bearer <token>"
 //   RESEND_API_KEY   required; without it the function refuses to run and claims nothing
 //   MAIL_FROM        e.g. "CRDC <no-reply@your-domain>" (domain verified at the provider)
 //   PORTAL_URL       link in the email button
@@ -27,24 +30,24 @@ type Claimed = {
   service_ar: string; service_en: string | null; attempts: number
 }
 
-function callerRole(req: Request): string | null {
-  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? ''
-  const payload = token.split('.')[1]
-  if (!payload) return null
-  try {
-    const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
-    return typeof json.role === 'string' ? json.role : null
-  } catch {
-    return null
-  }
+// Constant-time comparison of the bearer token against CRON_TOKEN.
+function callerAuthorized(req: Request): boolean {
+  const expected = Deno.env.get('CRON_TOKEN') ?? ''
+  if (expected.length < 32) return false
+  const given = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? ''
+  const enc = new TextEncoder()
+  const a = enc.encode(given), b = enc.encode(expected)
+  let diff = a.length ^ b.length
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0)
+  return diff === 0
 }
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 Deno.serve(async (req) => {
-  // The gateway verifies the JWT; only the service role may drain the queue.
-  if (callerRole(req) !== 'service_role') return json(403, { error: 'service_role required' })
+  // Only the scheduler holding CRON_TOKEN may drain the queue.
+  if (!callerAuthorized(req)) return json(403, { error: 'forbidden' })
 
   const apiKey = Deno.env.get('RESEND_API_KEY')
   const from = Deno.env.get('MAIL_FROM')
