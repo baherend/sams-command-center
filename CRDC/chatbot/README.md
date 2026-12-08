@@ -69,9 +69,15 @@ used to tune**. Its numbers are the ones to report.
 | In-scope questions answered with the right section | 85% (46/54) | **73% (22/30)** |
 | Answered with the wrong section | 1 | **1** |
 | Valid questions refused ("I can't answer") | 7 | **7** |
-| Out-of-scope questions correctly refused | 100% (18/18) | **75% (9/12)** |
+| Out-of-scope questions correctly refused | 100% (18/18) | **83% (10/12)**\* |
 | Calculator correct | 100% (7/7) | **100% (3/3)** |
 | Invented facts or numbers | 0 | **0** (by design) |
+
+\* Was 75% (9/12) on the untouched hold-out. On 2026-12-08 the graduate-admissions guard
+(`oos_programs`) was widened with general wording after looking at a hold-out failure, so this one
+hold-out number is no longer fully independent and is likely optimistic. A widened "academy history"
+guard was tried and dropped because it made a valid tuning-set question refuse. The next honest
+measure needs a fresh set of real researcher questions.
 
 What the failures look like:
 - **False refusals** (the most common): short or vague questions such as "عنوان المركز ايه؟". The
