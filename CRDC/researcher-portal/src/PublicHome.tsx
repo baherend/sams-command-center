@@ -310,7 +310,7 @@ export default function PublicHome({ view = 'researchers' }: { view?: 'researche
               {question}
             </button>
           ))}
-          <p className="form-footnote">{t('عند أول استخدام يُحمَّل محرك البحث على جهازك مرة واحدة (نحو 135 ميجابايت). حساب الرسوم واقتراح المجلة يعملان فورًا.', 'On first use, the search engine downloads to your device once (about 135 MB). Fee calculation and journal suggestions work right away.')}</p>
+          <p className="form-footnote">{t('حساب الرسوم واقتراح المجلة يعملان فورًا. وللإجابة من الدليل يستأذنك مرشد أولًا قبل تحميل ملف لغة مرة واحدة (نحو 135 ميجابايت).', 'Fee calculation and journal suggestions work right away. To answer from the guide, Murshid asks you first before a one-time language-file download (about 135 MB).')}</p>
         </div>
       </section>
 

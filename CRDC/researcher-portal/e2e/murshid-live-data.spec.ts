@@ -70,6 +70,9 @@ test('a researcher asks Murshid where their request is and sees only their own r
   // A procedure question that mentions the researcher's own work still goes to the guide.
   await panel.getByLabel('سؤالك لمرشد').fill('أقدم بحثي فين؟')
   await panel.getByLabel('سؤالك لمرشد').press('Enter')
+  // A guide question first asks before the one-time model download; declining still answers.
+  await expect(panel.getByTestId('murshid-download-ask')).toBeVisible()
+  await panel.getByRole('button', { name: 'ليس الآن' }).click()
   await expect(answers(panel)).toHaveCount(3)
   await expect(answers(panel).last()).not.toContainText('آخر حالة لطلباتك')
   await expect(panel.locator('.kb-chain[aria-label*="حسابك"]')).toHaveCount(1)
