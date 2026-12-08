@@ -106,7 +106,7 @@ export default function App() {
       supabase
         .schema('crdc')
         .from('researchers')
-        .select('researcher_id, full_name, applicant_type, email, degree_id, specialty, nationality, national_id, passport_no, created_at')
+        .select('researcher_id, full_name, applicant_type, email, degree_id, specialty, nationality, national_id_masked, passport_no_masked, created_at')
         .eq('auth_user_id', nextSession.user.id)
         .maybeSingle(),
       supabase.schema('crdc').from('degrees').select('degree_id, name_ar, name_en, track, level').order('degree_id'),
@@ -271,11 +271,8 @@ export default function App() {
     const degreeId = Number(form.get('degree_id'))
 
     try {
-      const { data, error: insertError } = await supabase
-        .schema('crdc')
-        .from('researchers')
-        .insert({
-          auth_user_id: session.user.id,
+      const { data: fnData, error: fnError } = await supabase.functions.invoke('register-researcher', {
+        body: {
           full_name: String(form.get('full_name') ?? '').trim(),
           applicant_type: applicantType,
           nationality: applicantType === 'foreign' ? String(form.get('nationality') ?? '').trim() : null,
@@ -283,12 +280,17 @@ export default function App() {
           passport_no: applicantType === 'foreign' ? String(form.get('passport_no') ?? '').trim() : null,
           degree_id: Number.isFinite(degreeId) && degreeId > 0 ? degreeId : null,
           specialty: String(form.get('specialty') ?? '').trim() || null,
-          email: session.user.email?.trim().toLowerCase(),
-        })
-        .select('researcher_id, full_name, applicant_type, email, degree_id, specialty, nationality, national_id, passport_no, created_at')
-        .single()
-
-      if (insertError) throw insertError
+        },
+      })
+      if (fnError) {
+        let code = 'insert_failed'
+        try { code = (await (fnError as { context: Response }).context.json()).error ?? code } catch { /* keep default */ }
+        if (code === 'duplicate_identity') throw new Error(applicantType === 'egyptian' ? 'researchers_national_id_key' : 'researchers_passport_nationality_key')
+        if (code.startsWith('invalid_national_id_')) throw new Error('researchers_national_id_format')
+        if (code === 'rate_limited') throw Object.assign(new Error(code), { code: 'over_request_rate_limit' })
+        throw new Error(code)
+      }
+      const data = { ...fnData.profile, national_id: null, passport_no: null }
       setProfile({
         ...data,
         degree_name: degrees.find((degree) => degree.degree_id === data.degree_id)?.name_ar ?? null,
