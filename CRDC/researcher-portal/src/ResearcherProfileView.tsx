@@ -62,7 +62,7 @@ export default function ResearcherProfileView({ profile, onProfileUpdated, setNo
             specialty: String(form.get('specialty') ?? '').trim() || null,
           })
           .eq('researcher_id', profile.researcher_id)
-          .select('researcher_id, full_name, applicant_type, email, degree_id, specialty, nationality, national_id, passport_no, national_id_masked, passport_no_masked, created_at')
+          .select('researcher_id, full_name, applicant_type, email, degree_id, specialty, nationality, national_id_masked, passport_no_masked, created_at')
           .single()
         if (updateError) throw updateError
         onProfileUpdated({ ...data, degree_name: degrees.find((degree) => degree.degree_id === data.degree_id)?.name_ar ?? null, degree_name_en: degrees.find((degree) => degree.degree_id === data.degree_id)?.name_en ?? null } as ResearcherProfile)
