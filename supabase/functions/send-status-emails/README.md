@@ -10,12 +10,13 @@ Emails a researcher when one of their service items reaches a status they must a
 | `DELIVERED` | The outputs were delivered |
 | Publication decision `accepted` | The paper was accepted for publication |
 | Publication decision `rejected` | The editorial board's decision, worded neutrally |
+| Receipt rejected by the treasury | The receipt was not accepted: read the reason in the portal and upload a valid one |
 
 `SUBMITTED`, `PAID` and `IN_PROGRESS` send nothing, and neither do the publication decisions `pending` and `revisions` (a revisions request already arrives through the `REVISIONS` status). Decision emails wait 10 minutes before they can be sent, and a later decision supersedes an unsent earlier one, so a decision corrected right away (accepted → rejected) announces only the final one. One email per submission and outcome: a decision that moves away and back is not announced twice; an email that was skipped and never sent is queued again when its outcome returns. Once an email has gone out, a later different decision is announced too.
 
 ## How it works
 
-1. A trigger on `crdc.request_status_history` (migration `20261128200000_crdc_status_email_outbox.sql`), and one on `crdc.publication_submissions` decisions (`20261128230000_crdc_publication_decision_email.sql`), add a row to `crdc.notification_outbox` in the same transaction as the status change. If the change rolls back, no email is queued.
+1. A trigger on `crdc.request_status_history` (migration `20261128200000_crdc_status_email_outbox.sql`), one on `crdc.publication_submissions` decisions (`20261128230000_crdc_publication_decision_email.sql`) and one on receipt rejections in `crdc.payments` (`20261207190000_crdc_receipt_rejected_email.sql`), add a row to `crdc.notification_outbox` in the same transaction as the status change. If the change rolls back, no email is queued.
 2. This function, called on a schedule with the service role key, claims up to 20 pending rows (`crdc.claim_status_emails`), sends each through Resend, and records the result (`crdc.finish_status_email`).
 3. An email not sent within 48 hours of the status change is skipped and never sent, so switching sending on late (or a long provider outage) does not deliver a burst of stale news. Skipped rows keep `skipped_at` and a reason in `last_error`.
 4. A failed send is retried on a later run, up to 5 attempts. A row claimed but not finished for 10 minutes is claimable again. Delivery is at-least-once: a crash between sending and recording can repeat one email.

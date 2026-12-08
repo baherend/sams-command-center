@@ -10,6 +10,7 @@ This file records decisions and open items so contributors do not treat assumpti
 | Guide | Treat interactive guide v3 as an initial standalone deliverable. It may be integrated later, but that is not a prerequisite for the portal. | Project steering from the user |
 | Request unit | Each thesis is its own request. Each paper sent for publication is a separate request. | Center guide distinguishes the two; user confirmed separate requests |
 | Required services | Academic and professional degree requirements are represented separately from the service catalog. Statistical review and statistical analysis are distinct requirements. | Supplied Egyptian and foreign guides |
+| Status emails | Seven researcher emails: payment order, revisions, completed, delivered, paper accepted, editorial decision, and receipt rejected by the treasury (added 2026-12-07, chosen over a "request received" email because a rejected receipt silently stops the service). Sending stays in test mode (`TEST_RECIPIENT`) on the test project; the sender address and wording are to be confirmed by the center before real use. | Team decision, 2026-12-07 |
 | Currency reporting | Show EGP and USD totals separately in the administration dashboard. | User decision |
 | Consultancy | Keep the service inactive until the center supplies details. | No service details received |
 | Real data | Use fictional sample data only in GitHub and development environments. Never commit personal researcher data, credentials, or private documents. | User decision and public repository |
