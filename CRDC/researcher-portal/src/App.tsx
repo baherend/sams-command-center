@@ -115,7 +115,7 @@ export default function App() {
     if (profileError) throw profileError
     if (degreeError) throw degreeError
     setProfile(researcher ? {
-      ...researcher,
+      ...researcher, national_id: null, passport_no: null,
       degree_name: degreeRows?.find((degree) => degree.degree_id === researcher.degree_id)?.name_ar ?? null,
       degree_name_en: degreeRows?.find((degree) => degree.degree_id === researcher.degree_id)?.name_en ?? null,
     } as ResearcherProfile : null)
