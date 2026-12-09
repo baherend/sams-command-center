@@ -33,8 +33,8 @@ type ResearcherProfile = {
   degree_name_en?: string | null
   specialty: string | null
   nationality: string | null
-  national_id: string | null
-  passport_no: string | null
+  national_id_masked?: string | null
+  passport_no_masked?: string | null
   created_at: string
 }
 
@@ -290,7 +290,7 @@ export default function App() {
         if (code === 'rate_limited') throw Object.assign(new Error(code), { code: 'over_request_rate_limit' })
         throw new Error(code)
       }
-      const data = { ...fnData.profile, national_id: null, passport_no: null }
+      const data = fnData.profile
       setProfile({
         ...data,
         degree_name: degrees.find((degree) => degree.degree_id === data.degree_id)?.name_ar ?? null,
