@@ -1274,3 +1274,36 @@ header.staff-mobilebar .staff-top-actions{display:flex;align-items:center;gap:12
   header.researcher-mobilebar{flex-wrap:wrap;row-gap:8px}
   header.researcher-mobilebar .researcher-top-actions{flex:1 0 100%;justify-content:flex-end;gap:8px}
 }
+
+/* Contact phone numbers: language-aware alignment. */
+.public-contact-phones {
+  display: grid !important;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.public-contact-phones.is-ar {
+  direction: rtl;
+  text-align: right;
+}
+
+.public-contact-phones.is-en {
+  direction: ltr;
+  text-align: left;
+}
+
+.public-contact-phones a {
+  display: block !important;
+  width: 100%;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.public-contact-phones.is-ar a {
+  text-align: right;
+}
+
+.public-contact-phones.is-en a {
+  text-align: left;
+}
+
