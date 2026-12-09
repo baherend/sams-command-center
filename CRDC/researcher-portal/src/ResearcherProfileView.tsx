@@ -15,8 +15,6 @@ type ResearcherProfile = {
   degree_name_en?: string | null
   specialty: string | null
   nationality: string | null
-  national_id: string | null
-  passport_no: string | null
   national_id_masked?: string | null
   passport_no_masked?: string | null
   created_at: string
@@ -83,7 +81,7 @@ export default function ResearcherProfileView({ profile, onProfileUpdated, setNo
               <form className="form-stack" onSubmit={submitProfileEdit}>
                 <label>{isEn ? 'Applicant Category' : 'فئة الباحث'}<input value={profile.applicant_type === 'egyptian' ? (isEn ? 'Egyptian' : 'مصري') : (isEn ? 'International / Foreign' : 'وافد')} readOnly /></label>
                 <label>{isEn ? 'Email Address' : 'البريد الإلكتروني'}<input value={profile.email} dir="ltr" readOnly /></label>
-                <label>{profile.applicant_type === 'egyptian' ? t('الرقم القومي', 'National ID') : t('رقم جواز السفر', 'Passport Number')}<input value={profile.applicant_type === 'egyptian' ? (profile.national_id_masked ?? profile.national_id ?? '') : (profile.passport_no_masked ?? profile.passport_no ?? '')} dir="ltr" readOnly /></label>
+                <label>{profile.applicant_type === 'egyptian' ? t('الرقم القومي', 'National ID') : t('رقم جواز السفر', 'Passport Number')}<input value={profile.applicant_type === 'egyptian' ? (profile.national_id_masked ?? '') : (profile.passport_no_masked ?? '')} dir="ltr" readOnly /></label>
                 {profile.applicant_type === 'foreign' && <label>{t('الجنسية', 'Nationality')}<input value={profile.nationality ?? ''} readOnly /></label>}
                 <label>{isEn ? 'Full Name' : 'الاسم بالكامل'}<input name="full_name" defaultValue={profile.full_name} minLength={3} required /></label>
                 <label>{isEn ? 'Academic Degree' : 'الدرجة العلمية'}<select key={degrees.length} name="degree_id" defaultValue={profile.degree_id ?? ''}><option value="">{t('بدون تحديد', 'Not specified')}</option>{degrees.map((degree) => <option key={degree.degree_id} value={degree.degree_id}>{pickName(degree, lang)}</option>)}</select></label>
