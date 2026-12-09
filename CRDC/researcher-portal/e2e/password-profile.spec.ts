@@ -13,14 +13,8 @@ async function createResearcher(email: string) {
   const researcher = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } })
   const { error: loginError } = await researcher.auth.signInWithPassword({ email, password })
   if (loginError) throw loginError
-  const { error: profileError } = await admin.schema('crdc').from('researchers').insert({
-    auth_user_id: data.user.id,
-    full_name: 'باحث جولة خمسة',
-    applicant_type: 'egyptian',
-    national_id: `290010101${String(Date.now()).slice(-5)}`,
-    degree_id: 1,
-    specialty: 'قبل التعديل',
-    email,
+  const { error: profileError } = await researcher.functions.invoke('register-researcher', {
+    body: { full_name: 'باحث جولة خمسة', applicant_type: 'egyptian', national_id: `290010101${String(Date.now()).slice(-5)}`, degree_id: 1, specialty: 'قبل التعديل' },
   })
   if (profileError) throw profileError
   return data.user
@@ -71,7 +65,7 @@ test('researcher can edit allowed profile fields while identity fields stay read
   await expect(page.locator('input[readonly]')).toHaveCount(3)
   await expect(page.locator('input[readonly]').nth(0)).toHaveValue('مصري')
   await expect(page.locator('input[readonly]').nth(1)).toHaveValue(email)
-  await expect(page.locator('input[readonly]').nth(2)).toHaveValue(/^29/)
+  await expect(page.locator('input[readonly]').nth(2)).toHaveValue(/^\*{10}\d{4}$/)
   await page.locator('input[name="full_name"]').fill('باحث تم تحديث بياناته')
   await page.locator('input[name="specialty"]').fill('تخصص محدث')
   await page.getByRole('button', { name: 'حفظ التعديلات' }).click()
