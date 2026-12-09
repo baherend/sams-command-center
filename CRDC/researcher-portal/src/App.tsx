@@ -491,6 +491,6 @@ export default function App() {
 
 function SetupScreen() {
   const { t, dir, isEn } = useI18n()
-  return <main className="setup-screen" dir={dir}><div className="setup-card"><span className="brand-mark">{isEn ? 'C' : 'م'}</span><span className="eyebrow">{t('إعداد الاتصال', 'Connection Setup')}</span><h1>{t('اربط البوابة بـSupabase', 'Connect the Portal to Supabase')}</h1><p>انسخ ملف <code>.env.example</code> باسم <code>.env.local</code>، وأضف عنوان المشروع ومفتاح publishable أو anon key.</p><p className="form-footnote">لا يُوضع مفتاح service role في الواجهة الأمامية أبدًا.</p></div></main>
+  return <main className="setup-screen" dir={dir}><div className="setup-card"><span className="brand-mark">{isEn ? 'C' : 'م'}</span><span className="eyebrow">{t('إعداد الاتصال', 'Connection Setup')}</span><h1>{t('اربط البوابة بـSupabase', 'Connect the Portal to Supabase')}</h1><p>{isEn ? (<>Copy <code>.env.example</code> to <code>.env.local</code>, then add the project URL and the publishable or anon key.</>) : (<>انسخ ملف <code>.env.example</code> باسم <code>.env.local</code>، وأضف عنوان المشروع ومفتاح publishable أو anon key.</>)}</p><p className="form-footnote">{t('لا يُوضع مفتاح service role في الواجهة الأمامية أبدًا.', 'The service role key must never be placed in the frontend.')}</p></div></main>
 }
 
