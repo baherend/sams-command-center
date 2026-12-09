@@ -65,9 +65,29 @@ jobs:
         shell: bash
         working-directory: CRDC/researcher-portal
         run: |
+          # Edge Functions (register-researcher) with throwaway CI-only encryption keys.
+          key1=$(openssl rand -hex 32)
+          hmac=$(openssl rand -hex 32)
+          {
+            echo "IDENTITY_ACTIVE_KID=ci-k1"
+            echo "IDENTITY_ENC_KEYS_JSON='{\"ci-k1\":\"$key1\"}'"
+            echo "IDENTITY_HMAC_KEY=$hmac"
+          } > "$RUNNER_TEMP/functions.env"
+          (cd ../.. && supabase functions serve --env-file "$RUNNER_TEMP/functions.env" > "$RUNNER_TEMP/functions.log" 2>&1) &
+          functions_pid=$!
+          fn_ready=0
+          for attempt in $(seq 1 60); do
+            code=$(curl --silent --output /dev/null --write-out '%{http_code}' --request OPTIONS "$SUPABASE_URL/functions/v1/register-researcher" --header "apikey: $SUPABASE_ANON_KEY" || true)
+            if [ "$code" = "200" ]; then fn_ready=1; break; fi
+            sleep 1
+          done
+          if [ "$fn_ready" -ne 1 ]; then
+            cat "$RUNNER_TEMP/functions.log"
+            exit 1
+          fi
           npm run dev -- --host 127.0.0.1 > "$RUNNER_TEMP/portal-vite.log" 2>&1 &
           portal_pid=$!
-          trap 'kill "$portal_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$portal_pid" "$functions_pid" 2>/dev/null || true' EXIT
           ready=0
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:5173/ >/dev/null; then
