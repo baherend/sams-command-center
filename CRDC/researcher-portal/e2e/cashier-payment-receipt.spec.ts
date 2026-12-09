@@ -1,4 +1,4 @@
-﻿import { createClient } from '@supabase/supabase-js'
+import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 import { cairoToday } from '../src/paymentDates'
 
