@@ -80,6 +80,7 @@ Deno.serve(async (req) => {
   if (input.applicant_type === 'egyptian') {
     const nidCheck = validateNationalId(input.national_id ?? '')
     if (!nidCheck.ok) return json(422, { error: `invalid_national_id_${nidCheck.reason}` })
+    if (nidCheck.unknownGovernorate) console.warn('register-researcher: unknown governorate code', nidCheck.governorateCode)
 
     const aad = `crdc.researchers:${researcherId}:national_id`
     nationalIdEnc = await encryptIdentity(nidCheck.nationalId, aad, keyring)
