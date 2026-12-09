@@ -1,4 +1,4 @@
-﻿import { createClient } from '@supabase/supabase-js'
+import { createClient } from '@supabase/supabase-js'
 import { expect, test } from '@playwright/test'
 
 const url = process.env.SUPABASE_URL!
@@ -13,7 +13,7 @@ async function createResearcher(email: string) {
   const researcher = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } })
   const { error: loginError } = await researcher.auth.signInWithPassword({ email, password })
   if (loginError) throw loginError
-  const { error: profileError } = await researcher.schema('crdc').from('researchers').insert({
+  const { error: profileError } = await admin.schema('crdc').from('researchers').insert({
     auth_user_id: data.user.id,
     full_name: 'باحث جولة خمسة',
     applicant_type: 'egyptian',

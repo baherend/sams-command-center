@@ -17,13 +17,13 @@ async function createConfirmedUser(email: string) {
   return data.user.id
 }
 
-// Profiles are created through the user's own session, exactly like the portal does.
-async function createProfile(email: string, userId: string, national: string) {
+// Profiles are created with the service role: browser clients can no longer insert into crdc.researchers (the portal registers through the register-researcher edge function).
+async function createProfile(email: string, _userId: string, national: string) {
   const client = createClient(supabaseUrl, anonKey, { auth: { autoRefreshToken: false, persistSession: false } })
   const { error: signInError } = await client.auth.signInWithPassword({ email, password })
   if (signInError) throw signInError
-  const { error } = await client.schema('crdc').from('researchers').insert({
-    auth_user_id: userId, full_name: 'باحث اختبار الاستقرار', applicant_type: 'egyptian', national_id: national, degree_id: 1, email,
+  const { error } = await client.functions.invoke('register-researcher', {
+    body: { full_name: 'باحث اختبار الاستقرار', applicant_type: 'egyptian', national_id: national, degree_id: 1 },
   })
   if (error) throw error
 }
