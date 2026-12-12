@@ -33,8 +33,8 @@ type ResearcherProfile = {
   degree_name_en?: string | null
   specialty: string | null
   nationality: string | null
-  national_id: string | null
-  passport_no: string | null
+  national_id_masked?: string | null
+  passport_no_masked?: string | null
   created_at: string
 }
 
@@ -106,7 +106,7 @@ export default function App() {
       supabase
         .schema('crdc')
         .from('researchers')
-        .select('researcher_id, full_name, applicant_type, email, degree_id, specialty, nationality, national_id, passport_no, created_at')
+        .select('researcher_id, full_name, applicant_type, email, degree_id, specialty, nationality, national_id_masked, passport_no_masked, created_at')
         .eq('auth_user_id', nextSession.user.id)
         .maybeSingle(),
       supabase.schema('crdc').from('degrees').select('degree_id, name_ar, name_en, track, level').order('degree_id'),
@@ -115,7 +115,7 @@ export default function App() {
     if (profileError) throw profileError
     if (degreeError) throw degreeError
     setProfile(researcher ? {
-      ...researcher,
+      ...researcher, national_id: null, passport_no: null,
       degree_name: degreeRows?.find((degree) => degree.degree_id === researcher.degree_id)?.name_ar ?? null,
       degree_name_en: degreeRows?.find((degree) => degree.degree_id === researcher.degree_id)?.name_en ?? null,
     } as ResearcherProfile : null)
@@ -271,11 +271,8 @@ export default function App() {
     const degreeId = Number(form.get('degree_id'))
 
     try {
-      const { data, error: insertError } = await supabase
-        .schema('crdc')
-        .from('researchers')
-        .insert({
-          auth_user_id: session.user.id,
+      const { data: fnData, error: fnError } = await supabase.functions.invoke('register-researcher', {
+        body: {
           full_name: String(form.get('full_name') ?? '').trim(),
           applicant_type: applicantType,
           nationality: applicantType === 'foreign' ? String(form.get('nationality') ?? '').trim() : null,
@@ -283,12 +280,17 @@ export default function App() {
           passport_no: applicantType === 'foreign' ? String(form.get('passport_no') ?? '').trim() : null,
           degree_id: Number.isFinite(degreeId) && degreeId > 0 ? degreeId : null,
           specialty: String(form.get('specialty') ?? '').trim() || null,
-          email: session.user.email?.trim().toLowerCase(),
-        })
-        .select('researcher_id, full_name, applicant_type, email, degree_id, specialty, nationality, national_id, passport_no, created_at')
-        .single()
-
-      if (insertError) throw insertError
+        },
+      })
+      if (fnError) {
+        let code = 'insert_failed'
+        try { code = (await (fnError as { context: Response }).context.json()).error ?? code } catch { /* keep default */ }
+        if (code === 'duplicate_identity') throw new Error(applicantType === 'egyptian' ? 'researchers_national_id_key' : 'researchers_passport_nationality_key')
+        if (code.startsWith('invalid_national_id_')) throw new Error('researchers_national_id_format')
+        if (code === 'rate_limited') throw Object.assign(new Error(code), { code: 'over_request_rate_limit' })
+        throw new Error(code)
+      }
+      const data = fnData.profile
       setProfile({
         ...data,
         degree_name: degrees.find((degree) => degree.degree_id === data.degree_id)?.name_ar ?? null,
@@ -489,6 +491,6 @@ export default function App() {
 
 function SetupScreen() {
   const { t, dir, isEn } = useI18n()
-  return <main className="setup-screen" dir={dir}><div className="setup-card"><span className="brand-mark">{isEn ? 'C' : 'م'}</span><span className="eyebrow">{t('إعداد الاتصال', 'Connection Setup')}</span><h1>{t('اربط البوابة بـSupabase', 'Connect the Portal to Supabase')}</h1><p>انسخ ملف <code>.env.example</code> باسم <code>.env.local</code>، وأضف عنوان المشروع ومفتاح publishable أو anon key.</p><p className="form-footnote">لا يُوضع مفتاح service role في الواجهة الأمامية أبدًا.</p></div></main>
+  return <main className="setup-screen" dir={dir}><div className="setup-card"><span className="brand-mark">{isEn ? 'C' : 'م'}</span><span className="eyebrow">{t('إعداد الاتصال', 'Connection Setup')}</span><h1>{t('اربط البوابة بـSupabase', 'Connect the Portal to Supabase')}</h1><p>{isEn ? (<>Copy <code>.env.example</code> to <code>.env.local</code>, then add the project URL and the publishable or anon key.</>) : (<>انسخ ملف <code>.env.example</code> باسم <code>.env.local</code>، وأضف عنوان المشروع ومفتاح publishable أو anon key.</>)}</p><p className="form-footnote">{t('لا يُوضع مفتاح service role في الواجهة الأمامية أبدًا.', 'The service role key must never be placed in the frontend.')}</p></div></main>
 }
 

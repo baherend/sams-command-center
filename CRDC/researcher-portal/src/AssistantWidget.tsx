@@ -7,7 +7,7 @@ import { useI18n } from './i18n'
 import { friendlyError } from './errors'
 import { MurshidEngine } from './murshid/engine'
 import type { Audience } from './murshid/engine'
-import { loadEmbedder, loadFees, loadIndex } from './murshid/load'
+import { loadEmbedder, loadFees, loadIndex, modelIsCached, modelMegabytes } from './murshid/load'
 import { linkSegments } from './murshid/text'
 import type { Answer, Option } from './murshid/types'
 
@@ -141,6 +141,10 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
   const suggestions = liveKey ? [LIVE_SUGGESTION[liveKey][isEn ? 'en' : 'ar'], ...base.slice(0, 3)] : base
   const engineRef = useRef<Promise<MurshidEngine> | null>(null)
   const modelRef = useRef<Promise<void> | null>(null)
+  const indexRef = useRef<Awaited<ReturnType<typeof loadIndex>> | null>(null)
+  // A guide question waiting for the visitor to agree to the one-time model download.
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
+  const [modelMb, setModelMb] = useState<number | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -149,25 +153,67 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
     return () => { window.clearTimeout(t1); window.clearTimeout(t2) }
   }, [])
 
-  // Loaded the first time the panel opens: index + fee table first (fast), then the embedding
-  // model in the background (about 135 MB once, then cached by the browser).
+  // Loaded the first time the panel opens: the index and fee table (small). The embedding model
+  // (about 135 MB) is downloaded only after the visitor agrees, unless this browser already has it
+  // cached, in which case it loads at once at no data cost. Fees, journals and live account answers
+  // work without it.
   function getEngine(): Promise<MurshidEngine> {
     if (!engineRef.current) {
       engineRef.current = (async () => {
         const [index, fees] = await Promise.all([loadIndex(), loadFees(supabase)])
+        indexRef.current = index
+        setModelMb(modelMegabytes(index))
         const engine = new MurshidEngine(index, { fees, embed: null, audience: AUDIENCE[audience] })
-        setModel({ status: 'loading', progress: 0 })
-        modelRef.current = loadEmbedder(index, (p) => setModel({ status: 'loading', progress: p }))
-          .then((embed) => {
-            engine.setEmbed(embed)
-            setModel({ status: 'ready', progress: 1 })
-          })
-          .catch(() => setModel({ status: 'failed', progress: 0 }))
+        if (await modelIsCached(index)) startModel(engine, index)
         return engine
       })()
       engineRef.current.catch(() => { engineRef.current = null })
     }
     return engineRef.current
+  }
+
+  function startModel(engine: MurshidEngine, index: NonNullable<typeof indexRef.current>): Promise<void> {
+    if (!modelRef.current) {
+      setModel({ status: 'loading', progress: 0 })
+      modelRef.current = loadEmbedder(index, (p) => setModel({ status: 'loading', progress: p }))
+        .then((embed) => {
+          engine.setEmbed(embed)
+          setModel({ status: 'ready', progress: 1 })
+        })
+        .catch(() => {
+          modelRef.current = null   // a failed download can be retried
+          setModel({ status: 'failed', progress: 0 })
+        })
+    }
+    return modelRef.current
+  }
+
+  /** The visitor agreed to the download: fetch the model, then answer the question that needed it. */
+  async function acceptDownload() {
+    const question = pendingQuestion
+    setPendingQuestion(null)
+    const engine = await getEngine()
+    if (!indexRef.current) return
+    setBusy(true)
+    try {
+      await startModel(engine, indexRef.current)
+      if (question) {
+        const answer = await engine.ask(question)
+        setMessages((prev) => [...prev, { id: `a-${Date.now()}`, role: 'assistant', text: answer.text, answer }])
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function declineDownload() {
+    setPendingQuestion(null)
+    setMessages((prev) => [...prev, {
+      id: `n-${Date.now()}`,
+      role: 'assistant',
+      text: t('حسنًا، لن يُحمَّل شيء. ما زال بإمكانك سؤالي عن الرسوم بعدد الصفحات أو عن المجلة المناسبة لتخصصك، أو التواصل مع المركز عبر crdc@sadatacademy.edu.eg.',
+        'No problem, nothing will be downloaded. You can still ask me about fees by page count or the right journal for your field, or contact the center at crdc@sadatacademy.edu.eg.'),
+    }])
   }
 
   useEffect(() => {
@@ -186,6 +232,7 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
   async function askQuestion(rawText: string, shown?: string) {
     const clean = rawText.trim()
     if (!clean || busy) return
+    setPendingQuestion(null)
 
     setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', text: shown ?? clean }])
     setQuery('')
@@ -218,6 +265,11 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
       if (answer.topId === 'not_ready' && modelRef.current) {
         await modelRef.current
         answer = await engine.ask(clean)
+      }
+      // A guide question before the model was ever downloaded: ask the visitor first.
+      if (answer.topId === 'not_ready' && !modelRef.current) {
+        setPendingQuestion(clean)
+        return
       }
       setMessages((prev) => [...prev, { id: `a-${Date.now()}`, role: 'assistant', text: answer.text, answer }])
     } catch {
@@ -331,6 +383,16 @@ export default function AssistantWidget({ audience, identity }: { audience: 'egy
                   )}
                 </div>
               ))}
+              {pendingQuestion && (
+                <div className="kb-msg kb-msg-assistant kb-download-ask" data-testid="murshid-download-ask">
+                  <p>{t(`للإجابة من الدليل الإجرائي أحتاج إلى تحميل ملف لغة على جهازك مرة واحدة فقط (نحو ${modelMb ?? 135} ميجابايت)، ثم يعمل دون تحميل جديد. يُفضَّل استخدام شبكة Wi-Fi.`,
+                    `To answer from the procedural guide I need to download a language file to your device once (about ${modelMb ?? 135} MB); after that it works without downloading again. Wi-Fi is recommended.`)}</p>
+                  <div className="kb-download-actions">
+                    <button type="button" className="kb-download-yes" onClick={() => void acceptDownload()}>{t('تحميل والإجابة', 'Download and answer')}</button>
+                    <button type="button" className="kb-download-no" onClick={declineDownload}>{t('ليس الآن', 'Not now')}</button>
+                  </div>
+                </div>
+              )}
               {busy && (
                 <div className="kb-msg kb-msg-assistant">
                   <p>{checkingAccount ? t('جارٍ التحقق من حسابك...', 'Checking your account...') : model.status === 'loading'

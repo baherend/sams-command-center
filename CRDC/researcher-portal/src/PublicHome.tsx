@@ -145,7 +145,13 @@ export default function PublicHome({ view = 'researchers' }: { view?: 'researche
         <h2 id="contact-title">{t('تواصل مع المركز', 'Contact the center')}</h2>
         <dl>
           <div><dt>{t('البريد', 'Email')}</dt><dd><a href="mailto:crdc@sadatacademy.edu.eg" dir="ltr">crdc@sadatacademy.edu.eg</a></dd></div>
-          <div><dt>{t('الهاتف', 'Phone')}</dt><dd dir="ltr"><a href="tel:+20223582727">0020-223582727</a> · <a href="tel:+201123443391">01123443391</a></dd></div>
+          <div>
+            <dt>{t('الهاتف', 'Phone')}</dt>
+            <dd className={`public-contact-phones ${isEn ? "is-en" : "is-ar"}`} dir="ltr">
+              <a href="tel:+20223582727">0020-223582727</a>
+              <a href="tel:+201123443391">01123443391</a>
+            </dd>
+          </div>
           <div><dt>{t('العنوان', 'Address')}</dt><dd>{t('شارع أكاديمية السادات، مدخل المعادي 1، كورنيش النيل، القاهرة', 'Sadat Academy Street, Maadi Entrance 1, Corniche El Nil, Cairo')}</dd></div>
         </dl>
       </section>
@@ -171,6 +177,14 @@ export default function PublicHome({ view = 'researchers' }: { view?: 'researche
           <div><dt>{t('رسالتنا', 'Our mission')}</dt><dd>{t('يلتزم المركز بتقديم خدمات متميزة ومبتكرة في مجال الاستشارات والبحوث والتطوير الإداري، بما يفوق توقعات أصحاب المصلحة ويتوافق مع رسالة الأكاديمية.', 'To deliver distinguished, innovative services in consulting, research and administrative development that exceed stakeholder expectations, in line with the academy’s mission.')}</dd></div>
           <div><dt>{t('الأكاديمية', 'The academy')}</dt><dd>{t('أكاديمية السادات للعلوم الإدارية، أول أكاديمية حكومية في مصر والوطن العربي تتخصص في العلوم الإدارية.', 'Sadat Academy for Management Sciences, the first government academy in Egypt and the Arab world specialized in management sciences.')} <a href="http://www.sams.edu.eg/crdc" target="_blank" rel="noopener noreferrer">{t('موقع المركز على موقع الأكاديمية', 'The center on the academy website')}</a></dd></div>
         </dl>
+      </section>
+
+      <section className="org-teaser" aria-labelledby="org-teaser-title">
+        <div>
+          <h2 id="org-teaser-title">{t('هل تمثّل جهة أو مؤسسة؟', 'Representing an organization?')}</h2>
+          <p>{t('يقدّم المركز استشارات للجهات الحكومية والشركات والمؤسسات في التنظيم والموارد البشرية والإدارة المالية والتحول الرقمي والجودة.', 'The center advises government bodies, companies and institutions on organization, HR, finance, digital transformation and quality.')}</p>
+        </div>
+        <a className="primary-button" href="#organizations">{t('استشارات للمؤسسات', 'Consulting for organizations')}</a>
       </section>
 
       <section className="public-section degree-guide" id="requirements" aria-labelledby="requirements-title">
@@ -310,7 +324,7 @@ export default function PublicHome({ view = 'researchers' }: { view?: 'researche
               {question}
             </button>
           ))}
-          <p className="form-footnote">{t('عند أول استخدام يُحمَّل محرك البحث على جهازك مرة واحدة (نحو 135 ميجابايت). حساب الرسوم واقتراح المجلة يعملان فورًا.', 'On first use, the search engine downloads to your device once (about 135 MB). Fee calculation and journal suggestions work right away.')}</p>
+          <p className="form-footnote">{t('حساب الرسوم واقتراح المجلة يعملان فورًا. وللإجابة من الدليل يستأذنك مرشد أولًا قبل تحميل ملف لغة مرة واحدة (نحو 135 ميجابايت).', 'Fee calculation and journal suggestions work right away. To answer from the guide, Murshid asks you first before a one-time language-file download (about 135 MB).')}</p>
         </div>
       </section>
 
@@ -350,14 +364,6 @@ export default function PublicHome({ view = 'researchers' }: { view?: 'researche
             {t('لديك سؤال؟ اسأل مرشد', 'A question? Ask Murshid')}
           </button>
         </div>
-      </section>
-
-      <section className="org-teaser" aria-labelledby="org-teaser-title">
-        <div>
-          <h2 id="org-teaser-title">{t('هل تمثّل جهة أو مؤسسة؟', 'Representing an organization?')}</h2>
-          <p>{t('يقدّم المركز استشارات للجهات الحكومية والشركات والمؤسسات في التنظيم والموارد البشرية والإدارة المالية والتحول الرقمي والجودة.', 'The center advises government bodies, companies and institutions on organization, HR, finance, digital transformation and quality.')}</p>
-        </div>
-        <a className="primary-button" href="#organizations">{t('استشارات للمؤسسات', 'Consulting for organizations')}</a>
       </section>
 
       {contact}

@@ -1,4 +1,4 @@
-﻿import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const FAKE_ADMIN = {
   id: '33333333-3333-3333-3333-333333333333',

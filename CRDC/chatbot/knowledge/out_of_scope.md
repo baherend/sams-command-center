@@ -17,7 +17,7 @@ Ids must start with  oos_
 غير موجود في الدليل.
 
 ## [oos_programs] مصروفات البرامج الدراسية والتقديم عليها
-<!-- service: oos | source: out-of-scope | kw: مصاريف الماجستير في الاكاديميه, التقديم على الماجستير, tuition fees, apply for a masters program -->
+<!-- service: oos | source: out-of-scope | kw: مصاريف الماجستير في الاكاديميه, التقديم على الماجستير, شروط الالتحاق بالدراسات العليا, القبول في برامج الماجستير والدكتوراه, التحويل بين البرامج الدراسية, tuition fees, apply for a masters program, graduate admission requirements, transfer between programs -->
 غير موجود في الدليل.
 
 ## [oos_academy] معلومات عامة عن الأكاديمية والأشخاص والطلاب

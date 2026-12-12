@@ -101,11 +101,33 @@ async function download(url: string, maxBytes: number, onBytes: (loaded: number,
   return buf
 }
 
+// VITE_MURSHID_MODEL_BASE lets the team self-host the model files (same layout as the Hub repo).
+function modelBase(index: MurshidIndex): string {
+  const m = index.model
+  return import.meta.env.VITE_MURSHID_MODEL_BASE || `https://huggingface.co/${m.repo}/resolve/${m.revision}/`
+}
+
+/** The model's size in MB, shown to the visitor before any download. */
+export function modelMegabytes(index: MurshidIndex): number {
+  return Math.round((index.model.model_size + index.model.tokenizer_size) / 1_000_000)
+}
+
+/** True when both model files are already in this browser's cache, so loading costs no data. */
+export async function modelIsCached(index: MurshidIndex): Promise<boolean> {
+  try {
+    const cache = await caches.open(CACHE)
+    const base = modelBase(index)
+    const [tok, model] = await Promise.all([cache.match(base + 'tokenizer.json'), cache.match(base + index.model.file)])
+    return Boolean(tok && model)
+  } catch {
+    return false
+  }
+}
+
 /** Download (or read from cache) the quantized e5 model and build the query embedder. */
 export async function loadEmbedder(index: MurshidIndex, onProgress: (fraction: number) => void): Promise<Embed> {
-  // VITE_MURSHID_MODEL_BASE lets the team self-host the model files (same layout as the Hub repo).
   const m = index.model
-  const base = import.meta.env.VITE_MURSHID_MODEL_BASE || `https://huggingface.co/${m.repo}/resolve/${m.revision}/`
+  const base = modelBase(index)
   // Vite bundles onnxruntime's .wasm file with the portal, so it is served from our own domain.
   // One thread: multi-threading needs cross-origin isolation headers the portal does not set.
   const ort = await import('onnxruntime-web/wasm')

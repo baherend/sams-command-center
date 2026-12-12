@@ -49,12 +49,14 @@ Deno.serve(async (req) => {
     db: { schema: 'crdc' },
   })
 
-  const { data: allowed } = await adminDb.rpc('check_rate_limit', {
+  const { data: allowed, error: rateError } = await adminDb.rpc('check_rate_limit', {
     p_bucket_key: `register_researcher:${user.id}`,
     p_max_hits: 5,
     p_window_seconds: 600,
   })
-  if (allowed === false) return json(429, { error: 'rate_limited' })
+  // Fail closed: if the limit cannot be checked, the request is refused, not let through.
+  if (rateError) return json(503, { error: 'rate_limit_unavailable' })
+  if (allowed !== true) return json(429, { error: 'rate_limited' })
 
   let body: unknown
   try { body = await req.json() } catch { return json(400, { error: 'invalid_json' }) }
@@ -78,6 +80,7 @@ Deno.serve(async (req) => {
   if (input.applicant_type === 'egyptian') {
     const nidCheck = validateNationalId(input.national_id ?? '')
     if (!nidCheck.ok) return json(422, { error: `invalid_national_id_${nidCheck.reason}` })
+    if (nidCheck.unknownGovernorate) console.warn('register-researcher: unknown governorate code', nidCheck.governorateCode)
 
     const aad = `crdc.researchers:${researcherId}:national_id`
     nationalIdEnc = await encryptIdentity(nidCheck.nationalId, aad, keyring)
