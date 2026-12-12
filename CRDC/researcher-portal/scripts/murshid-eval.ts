@@ -23,9 +23,10 @@ const fees = JSON.parse(fs.readFileSync(path.join(chatbot, 'knowledge/fees.json'
 const setName = process.argv.includes('--holdout') ? 'holdout_set.json' : 'eval_set.json'
 const check = process.argv.includes('--check')
 // Baseline measured on 2026-11-24 (identical to the Python engine). Raise it when results improve.
+// 2026-12-08: holdout out-of-scope answered 3 -> 2 after widening the graduate-admissions guard.
 const BASELINE: Record<string, { minInScope: number; maxWrong: number; maxOutOfScopeAnswered: number }> = {
   'eval_set.json': { minInScope: 0.85, maxWrong: 1, maxOutOfScopeAnswered: 0 },
-  'holdout_set.json': { minInScope: 0.73, maxWrong: 1, maxOutOfScopeAnswered: 3 },
+  'holdout_set.json': { minInScope: 0.73, maxWrong: 1, maxOutOfScopeAnswered: 2 },
 }
 const problems: string[] = []
 const data = JSON.parse(fs.readFileSync(path.join(chatbot, 'eval', setName), 'utf8'))
