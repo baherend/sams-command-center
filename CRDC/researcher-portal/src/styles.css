@@ -1333,3 +1333,17 @@ header.staff-mobilebar .staff-top-actions{display:flex;align-items:center;gap:12
 /* LTR mirror for select arrow */
 html[dir="ltr"] .form-stack select{background-position:right 10px top 19px,right 15px top 19px}
 .receipt-covered-items li,.cashier-covered-items li{background:transparent;border-color:rgba(128,128,128,.35)}
+
+@media(max-width:700px){
+body .admin-search-sidebar{width:100%;max-width:100%;min-width:0;flex-basis:100%}
+body .admin-search-sidebar input{height:46px;font-size:16px}
+body .sidebar-status,body .sidebar-results-list{left:0;right:0;width:auto;max-height:60vh}
+body .sidebar-result-item{padding:12px}
+body .sidebar-result-item small{font-size:13px}
+body .sidebar-result-item strong{font-size:16px}
+body .sidebar-result-item span{font-size:14px}
+body .admin-search-modal-backdrop{padding:12px}
+body .admin-search-modal{max-height:85vh;overflow-y:auto;padding:16px}
+body .admin-modal-head small,body .admin-modal-items li small{font-size:13px}
+body .admin-modal-researcher{font-size:14px}
+}.request-list.operational-list{grid-template-columns:minmax(0,1fr)}.operational-item,.operational-item :is(div,form,label,select,input,textarea,small,p,h2){min-width:0;max-width:100%}.operational-item :is(select,input,textarea){width:100%}.operational-item :is(h2,p,small,span){overflow-wrap:anywhere}
