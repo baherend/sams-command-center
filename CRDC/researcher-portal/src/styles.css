@@ -1332,3 +1332,4 @@ header.staff-mobilebar .staff-top-actions{display:flex;align-items:center;gap:12
 
 /* LTR mirror for select arrow */
 html[dir="ltr"] .form-stack select{background-position:right 10px top 19px,right 15px top 19px}
+.receipt-covered-items li,.cashier-covered-items li{background:transparent;border-color:rgba(128,128,128,.35)}

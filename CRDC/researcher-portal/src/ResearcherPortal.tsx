@@ -341,7 +341,10 @@ export default function ResearcherPortal({ profile, onSignOut, onProfileUpdated 
       contentType: file.type,
       upsert: false,
     })
-    if (uploadError) throw uploadError
+    if (uploadError) {
+      if (uploadError.message.includes('row-level security')) throw new UiError('تعذّر رفع الإيصال. إذا استنفدت المحاولات الثلاث، توجّه إلى المركز للمراجعة.', 'The receipt could not be uploaded. If you have used all 3 attempts, please visit the Center for review.')
+      throw uploadError
+    }
     const { error: rpcError } = await supabase.schema('crdc').rpc('submit_payment_receipt', {
       p_payment_id: Number(payment.payment_id),
       p_channel: channel,
@@ -780,7 +783,7 @@ function PaymentReceiptForm({
     </select></label>
     <label>{t('رقم الإيصال', 'Receipt Number')}<input name="receipt_no" required maxLength={100} autoComplete="off" /></label>
     <label>{t('تاريخ السداد', 'Payment Date')}<input name="paid_at" type="date" required min={minPaidAt ?? undefined} max={cairoToday()} /></label>
-    <label>صورة أو ملف الإيصال<input name="receipt_file" type="file" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" /><small>PDF أو JPG أو PNG، بحد أقصى ٥ ميجابايت.</small></label>
+    <label>صورة أو ملف الإيصال<input name="receipt_file" type="file" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" /><small>PDF أو JPG أو PNG، بحد أقصى ٥ ميجابايت.</small><small>{t('لديك 3 محاولات فقط لرفع الإيصال. إذا لم تنجح، توجّه إلى المركز للمراجعة.', 'You have only 3 attempts to upload the receipt. If they fail, please visit the Center for review.')}</small></label>
     <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'جارٍ رفع الإيصال...' : 'إرسال الإيصال للمراجعة'}</button>
   </form>
 }
