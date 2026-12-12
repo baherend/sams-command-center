@@ -350,6 +350,22 @@ export default function PublicHome({ view = 'researchers' }: { view?: 'researche
         )}
       </section>
 
+      {/* A visitor who read to the end gets the same next steps as the hero, so the page does not end
+          on the organizations button alone. Researchers are most visitors, so this band leads. */}
+      <section className="researcher-cta" aria-labelledby="researcher-cta-title">
+        <div>
+          <h2 id="researcher-cta-title">{t('جاهز لتقديم طلبك؟', 'Ready to submit your request?')}</h2>
+          <p>{t('قدّم طلبك إلكترونيًا، وتابع كل خدمة خطوة بخطوة حتى تسلّم إفادتها.', 'Submit online and follow each service step by step until its certificate is delivered.')}</p>
+        </div>
+        <div className="researcher-cta-actions">
+          <a className="researcher-cta-primary" href="#signup">{t('قدّم طلب خدمة', 'Request a service')} <span aria-hidden="true">{isEn ? '→' : '←'}</span></a>
+          <a className="researcher-cta-link" href="#login">{t('لديك حساب؟ سجّل الدخول لمتابعة طلباتك', 'Registered? Sign in to track your requests')}</a>
+          <button type="button" className="researcher-cta-link" onClick={() => window.dispatchEvent(new CustomEvent('murshid:ask', { detail: '' }))}>
+            {t('لديك سؤال؟ اسأل مرشد', 'A question? Ask Murshid')}
+          </button>
+        </div>
+      </section>
+
       {contact}
     </div>
   )

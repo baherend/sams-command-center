@@ -1062,10 +1062,15 @@ html[lang="en"] .murshid-copy h2{font-family:var(--display-en)}
   .org-teaser{padding:22px 20px;margin:40px 0}
 }
 @media(max-width:640px){
-  /* Morshed on phones: a smaller character and no greeting bubble, so nothing covers the page. */
+  /* Morshed on phones: no greeting bubble, and the character sits beside the button instead of
+     above it, so the launcher is one short row (about 44px) that no longer covers the sign-in link
+     at the foot of the first screen. The page gets bottom room so its last line can scroll clear. */
   .kb-greeting-motion{display:none !important}
-  .kb-char-pop{zoom:.58}
+  .kb-assistant-root{bottom:.75rem;left:.75rem}
+  .kb-fab-btn{flex-direction:row !important;gap:.35rem !important}
+  .kb-char-pop{zoom:.4}
   .kb-assistant-fab{font-size:.8rem !important;padding:.35rem .9rem !important}
+  .public-main{padding-bottom:72px}
 }
 .consult-jump{margin-top:18px;justify-self:start;width:auto}
 @media(max-width:980px){.public-nav{display:flex;margin-inline-start:auto}.public-nav a:not(.nav-audience){display:none}.public-nav .nav-audience{font-size:12px;padding:5px 11px}}
@@ -1279,6 +1284,19 @@ header.staff-mobilebar .staff-top-actions{display:flex;align-items:center;gap:12
   header.researcher-mobilebar{flex-wrap:wrap;row-gap:8px}
   header.researcher-mobilebar .researcher-top-actions{flex:1 0 100%;justify-content:flex-end;gap:8px}
 }
+
+/* Researcher call to action at the end of the public page (avoids "card"/"panel"/"box" in class names). */
+.researcher-cta{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px 32px;margin:56px 0 0;padding:32px;border-radius:20px;background:var(--navy);color:#ffffff}
+.researcher-cta h2{margin:0 0 6px;font-size:24px;color:#ffffff}
+.researcher-cta p{margin:0;max-width:60ch;font-size:15px;line-height:1.9;color:#d8e3ea}
+.researcher-cta-actions{display:grid;gap:10px;justify-items:start}
+.researcher-cta-primary{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:12px;background:#ffffff;color:var(--navy);font-weight:700;text-decoration:none}
+.researcher-cta-primary:hover{background:#e6f6f6}
+.researcher-cta-link{background:none;border:0;padding:0;font:inherit;font-size:14px;color:#ffffff;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.researcher-cta a:focus-visible,.researcher-cta button:focus-visible{outline:2px solid #7fd6d9;outline-offset:3px}
+.researcher-cta + .org-teaser{margin-top:24px}
+@media(max-width:760px){.researcher-cta{grid-template-columns:1fr;padding:24px 20px}}
+[data-theme="dark"] .researcher-cta{background:#0b2233}
 
 /* Contact phone numbers: language-aware alignment. */
 .public-contact-phones {

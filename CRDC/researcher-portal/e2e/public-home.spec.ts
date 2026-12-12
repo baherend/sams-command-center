@@ -19,7 +19,7 @@ test("visitors land on the public home and reach sign-in and sign-up from it", a
   ).toHaveText(/دخول/);
 
   await page.getByRole("link", { name: "العودة إلى الصفحة الرئيسية" }).click();
-  await page.getByRole("link", { name: "قدّم طلب خدمة" }).click();
+  await page.getByRole("link", { name: "قدّم طلب خدمة" }).first().click();
   await expect(page).toHaveURL(/#signup$/);
   await expect(
     page.locator(".form-card form button.primary-button"),

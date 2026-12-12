@@ -204,7 +204,7 @@ test.describe("public home — desktop 1440x900", () => {
     expect(h1.fs).toBeLessThanOrEqual(60);
     expect(h1.lh / h1.fs).toBeLessThanOrEqual(1.4);
     const cta = await page
-      .getByRole("link", { name: "قدّم طلب خدمة" })
+      .getByRole("link", { name: "قدّم طلب خدمة" }).first()
       .first()
       .boundingBox();
     expect(cta!.y + cta!.height).toBeLessThanOrEqual(800);
@@ -382,7 +382,7 @@ test.describe("public home — existing flows still work (ported from e2e/public
     await page
       .getByRole("link", { name: "العودة إلى الصفحة الرئيسية" })
       .click();
-    await page.getByRole("link", { name: "قدّم طلب خدمة" }).click();
+    await page.getByRole("link", { name: "قدّم طلب خدمة" }).first().click();
     await expect(page).toHaveURL(/#signup$/);
     await expect(
       page.locator(".form-card form button.primary-button"),
