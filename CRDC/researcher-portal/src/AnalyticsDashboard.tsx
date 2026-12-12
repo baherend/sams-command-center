@@ -1,4 +1,4 @@
-﻿import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { supabase } from './supabase'
 import { UiError, friendlyErrorText, type LocalizedText } from './errors'

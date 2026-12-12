@@ -1,4 +1,4 @@
-﻿import { HeaderControls } from './headerControls'
+import { HeaderControls } from './headerControls'
 import { cairoToday, paymentOrderDate } from './paymentDates'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -23,8 +23,8 @@ type ResearcherProfile = {
   degree_name_en?: string | null
   specialty: string | null
   nationality: string | null
-  national_id: string | null
-  passport_no: string | null
+  national_id_masked?: string | null
+  passport_no_masked?: string | null
   created_at: string
 }
 

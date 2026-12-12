@@ -92,8 +92,8 @@ test('rejects birth date in the future', () => {
   assert.deepEqual(validateNationalId(make('3', '301231', '01', '0011'), { today: TODAY }), { ok: false, reason: 'future' })
 })
 
-test('rejects unknown governorate code', () => {
-  assert.deepEqual(validateNationalId(make('2', '900101', '99', '0011'), { today: TODAY }), { ok: false, reason: 'governorate' })
+test('accepts unknown governorate code but flags it', () => {
+  assert.deepEqual(validateNationalId(make('2', '900101', '99', '0011'), { today: TODAY }), { ok: true, nationalId: make('2', '900101', '99', '0011'), birthDate: '1990-01-01', governorateCode: '99', gender: 'male', unknownGovernorate: true })
 })
 
 test('form helper normalizes digits exactly like the shared validator', () => {

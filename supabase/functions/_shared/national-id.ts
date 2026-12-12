@@ -13,7 +13,6 @@ export type NationalIdFailure =
   | 'century'
   | 'date'
   | 'future'
-  | 'governorate'
 
 export type NationalIdResult =
   | {
@@ -22,6 +21,7 @@ export type NationalIdResult =
       birthDate: string
       governorateCode: string
       gender: 'male' | 'female'
+      unknownGovernorate?: true
     }
   | { ok: false; reason: NationalIdFailure }
 
@@ -30,7 +30,7 @@ export interface ValidateOptions {
 }
 
 // Governorate codes as used in the national ID (88 = born outside Egypt).
-// TODO(review): confirm this list against an official source before merging.
+// Informational only: an unknown code does not reject the ID, it sets unknownGovernorate so callers can log it.
 const GOVERNORATE_CODES: ReadonlySet<string> = new Set([
   '01', '02', '03', '04',
   '11', '12', '13', '14', '15', '16', '17', '18', '19',
@@ -92,11 +92,8 @@ export function validateNationalId(
   if (birthDate > isoDate(limit)) return { ok: false, reason: 'future' }
 
   const governorateCode = id.slice(7, 9)
-  if (!GOVERNORATE_CODES.has(governorateCode)) {
-    return { ok: false, reason: 'governorate' }
-  }
 
   const gender = Number(id[12]) % 2 === 1 ? 'male' : 'female'
 
-  return { ok: true, nationalId: id, birthDate, governorateCode, gender }
+  return { ok: true, nationalId: id, birthDate, governorateCode, gender, ...(GOVERNORATE_CODES.has(governorateCode) ? {} : { unknownGovernorate: true as const }) }
 }
